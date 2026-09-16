@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+- Basic Spring Boot backend project (Maven, Java 25, Spring Boot 4.1.1).
+- Spring Modulith 2.1.1 with a modular monolith package structure (`home`, `shared`).
+- Modularity verification test enforcing module boundaries.
+- `GET /api/v1/info` endpoint returning application information.
+- Spring Boot Actuator endpoints (`health`, `info`); `info` exposes application details via an `InfoContributor` and build metadata via `build-info`.
+- Global exception handler with a consistent JSON error response.
+- README with architecture documentation and local setup instructions.

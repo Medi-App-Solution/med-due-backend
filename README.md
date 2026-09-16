@@ -1,2 +1,89 @@
 # medi-app-backend
-backend for the medi-app mobile frontend
+
+Backend for the medi-app mobile frontend.
+
+A Spring Boot REST API that serves the [medi-app-mobile](https://github.com/Medi-App-Solution/med-due-mobile) Flutter application.
+
+## Versions used
+
+- Java 25
+- Spring Boot 4.1.1
+- Spring Modulith 2.1.1
+- Maven 3.9.16 (via Maven Wrapper)
+
+## Architecture
+
+The backend follows a modular monolith architecture built with
+[Spring Modulith](https://spring.io/projects/spring-modulith). Each business
+capability lives in its own module with a well-defined boundary, while all
+modules are still built and deployed as a single application.
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│  home        application info endpoint (/api/v1/info)        │
+├──────────────────────────────────────────────────────────────┤
+│  shared      cross-cutting infrastructure (OPEN module)      │
+│              e.g. global exception handling                  │
+└──────────────────────────────────────────────────────────────┘
+```
+
+### Package structure
+
+```
+src/main/java/com/medapp/backend
+├── MedDueBackendApplication.java   # Application entry point
+├── home/                           # Home module (feature)
+│   ├── HomeController.java         # REST controller (HTTP layer)
+│   ├── HomeService.java            # Business logic
+│   └── AppInfo.java                # Module-local DTO
+└── shared/                         # Shared module (cross-cutting)
+    ├── package-info.java           # @ApplicationModule(type = OPEN)
+    └── exception/                  # Global exception handling
+```
+
+### Design decisions
+
+- **Package by feature**: each module (`home`, `shared`) encapsulates its own
+  controllers, services and DTOs. Sub-packages are module-internal and must not
+  be accessed from other modules.
+- **Module boundaries** are enforced and verified by Spring Modulith. A module
+  may only depend on the public API of another module.
+- **Shared module**: `shared` is declared as an `OPEN` module because it
+  provides cross-cutting infrastructure (e.g. exception handling) that every
+  feature module may use.
+- **Global exception handler** returns a consistent JSON error shape to clients,
+  so internal types are not exposed at the API boundary.
+
+## Local setup
+
+### Prerequisites
+
+- JDK 25
+
+### Run locally
+
+```bash
+./mvnw spring-boot:run
+```
+
+The application starts on `http://localhost:8080`.
+
+### Verify
+
+- Health endpoint: `http://localhost:8080/actuator/health`
+- Actuator info endpoint: `http://localhost:8080/actuator/info`
+- Application info endpoint: `http://localhost:8080/api/v1/info`
+
+### Build
+
+```bash
+./mvnw clean package
+```
+
+The runnable JAR is generated at `target/med-due-backend-0.0.1-SNAPSHOT.jar`.
+
+## Configuration
+
+Configuration lives in `src/main/resources/application.yml`. Sensitive values
+(e.g. database credentials) should be provided via environment variables and
+must never be committed to the repository.
