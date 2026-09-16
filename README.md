@@ -8,29 +8,23 @@ A Spring Boot REST API that serves the [medi-app-mobile](https://github.com/Medi
 
 - Java 25
 - Spring Boot 4.1.1
+- Spring Modulith 2.1.1
 - Maven 3.9.16 (via Maven Wrapper)
 
 ## Architecture
 
-The backend follows a layered (multi-tier) architecture to keep the code clean,
-maintainable and scalable. Each layer has a single responsibility and only
-depends on the layer directly below it.
+The backend follows a modular monolith architecture built with
+[Spring Modulith](https://spring.io/projects/spring-modulith). Each business
+capability lives in its own module with a well-defined boundary, while all
+modules are still built and deployed as a single application.
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│  controller        REST endpoints, request/response mapping │
-│  (HTTP layer)                                                │
-├─────────────────────────────────────────────────────────────┤
-│  service           Business logic and use cases             │
-├─────────────────────────────────────────────────────────────┤
-│  repository        Data access (Spring Data JPA)            │
-├─────────────────────────────────────────────────────────────┤
-│  model             DTOs (dto) and entities (entity)         │
-├─────────────────────────────────────────────────────────────┤
-│  exception         Global exception handling                │
-├─────────────────────────────────────────────────────────────┤
-│  config            Spring configuration                     │
-└─────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│  home        application info endpoint (/api/v1/info)        │
+├──────────────────────────────────────────────────────────────┤
+│  shared      cross-cutting infrastructure (OPEN module)      │
+│              e.g. global exception handling                  │
+└──────────────────────────────────────────────────────────────┘
 ```
 
 ### Package structure
@@ -38,24 +32,27 @@ depends on the layer directly below it.
 ```
 src/main/java/com/medapp/backend
 ├── MedDueBackendApplication.java   # Application entry point
-├── config/                         # Spring configuration (security, db, cors, ...)
-├── controller/                     # REST controllers (HTTP layer)
-├── service/                        # Business logic (use cases)
-├── repository/                     # Data access (Spring Data repositories)
-├── model/
-│   ├── dto/                        # Data transfer objects
-│   └── entity/                     # JPA entities
-└── exception/                      # Custom exceptions + global handler
+├── home/                           # Home module (feature)
+│   ├── HomeController.java         # REST controller (HTTP layer)
+│   ├── HomeService.java            # Business logic
+│   └── AppInfo.java                # Module-local DTO
+└── shared/                         # Shared module (cross-cutting)
+    ├── package-info.java           # @ApplicationModule(type = OPEN)
+    └── exception/                  # Global exception handling
 ```
 
 ### Design decisions
 
-- **Controller -> Service -> Repository** dependency flow. Controllers never
-  access repositories directly.
-- **DTOs** are used at the API boundary so internal entities are not exposed.
-- **Global exception handler** returns a consistent JSON error shape to clients.
-- The `repository` and `model/entity` packages are reserved for the upcoming
-  data model (US-9) and database setup (US-10); they are currently empty.
+- **Package by feature**: each module (`home`, `shared`) encapsulates its own
+  controllers, services and DTOs. Sub-packages are module-internal and must not
+  be accessed from other modules.
+- **Module boundaries** are enforced and verified by Spring Modulith. A module
+  may only depend on the public API of another module.
+- **Shared module**: `shared` is declared as an `OPEN` module because it
+  provides cross-cutting infrastructure (e.g. exception handling) that every
+  feature module may use.
+- **Global exception handler** returns a consistent JSON error shape to clients,
+  so internal types are not exposed at the API boundary.
 
 ## Local setup
 
@@ -74,7 +71,8 @@ The application starts on `http://localhost:8080`.
 ### Verify
 
 - Health endpoint: `http://localhost:8080/actuator/health`
-- Info endpoint: `http://localhost:8080/api/v1/info`
+- Actuator info endpoint: `http://localhost:8080/actuator/info`
+- Application info endpoint: `http://localhost:8080/api/v1/info`
 
 ### Build
 

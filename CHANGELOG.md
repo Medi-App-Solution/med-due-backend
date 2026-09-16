@@ -7,11 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
 - Basic Spring Boot backend project (Maven, Java 25, Spring Boot 4.1.1).
-- Layered package structure (controller, service, repository, model, exception, config).
+- Spring Modulith 2.1.1 with a modular monolith package structure (`home`, `shared`).
+- Modularity verification test enforcing module boundaries.
 - `GET /api/v1/info` endpoint returning application information.
-- Spring Boot Actuator endpoints (`health`, `info`).
+- Spring Boot Actuator endpoints (`health`, `info`); `info` exposes application details via an `InfoContributor` and build metadata via `build-info`.
 - Global exception handler with a consistent JSON error response.
 - README with architecture documentation and local setup instructions.

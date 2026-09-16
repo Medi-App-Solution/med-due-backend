@@ -13,6 +13,11 @@ management:
   endpoint:
     health:
       show-details: always
+  info:
+    env:
+      enabled: true
+    build:
+      enabled: true
 
 app:
   version: 0.0.1-SNAPSHOT
