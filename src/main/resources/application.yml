@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: med-due-backend
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+    build:
+      enabled: true
+
+app:
+  version: 0.0.1-SNAPSHOT
