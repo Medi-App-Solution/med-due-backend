@@ -1,8 +1,6 @@
 spring:
   application:
     name: med-due-backend
-  # Database configuration will be added with the data model (US-9) and
-  # database setup (US-10). See README.md for the planned architecture.
 
 server:
   port: 8080

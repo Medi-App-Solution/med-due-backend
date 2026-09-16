@@ -1,4 +1,4 @@
-package com.medapp.backend.exception;
+package com.medapp.backend.shared.exception;
 
 import java.time.Instant;
 
@@ -7,10 +7,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/**
- * Central handling for exceptions thrown by controllers, producing a
- * consistent error response shape for API clients.
- */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 

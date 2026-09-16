@@ -1,8 +1,5 @@
-package com.medapp.backend.exception;
+package com.medapp.backend.shared.exception;
 
-/**
- * Thrown when a requested resource does not exist.
- */
 public class ResourceNotFoundException extends RuntimeException {
 
     public ResourceNotFoundException(String message) {
