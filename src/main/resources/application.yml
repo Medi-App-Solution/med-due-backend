@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: med-due-backend
+  # Database configuration will be added with the data model (US-9) and
+  # database setup (US-10). See README.md for the planned architecture.
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+app:
+  version: 0.0.1-SNAPSHOT
