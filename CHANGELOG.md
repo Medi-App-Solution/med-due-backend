@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- CI build pipeline (`.github/workflows/build.yml`): compiles, tests and
+  packages the backend with Maven on every push/PR to `main`, uploads the
+  JAR as a build artifact and builds/publishes a Docker image to the GitHub
+  Container Registry (`ghcr.io/medi-app-solution/med-due-backend`).
+- Multi-stage `Dockerfile` (JDK build stage, minimal JRE runtime stage,
+  non-root user) and `.dockerignore` for packaging the backend as a
+  deployable container image.
+- README updated with local Docker build/run instructions and a
+  description of the CI/CD build pipeline.
 - Basic Spring Boot backend project (Maven, Java 25, Spring Boot 4.1.1).
 - Spring Modulith 2.1.1 with a modular monolith package structure (`home`, `shared`).
 - Modularity verification test enforcing module boundaries.
