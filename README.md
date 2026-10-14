@@ -82,6 +82,29 @@ The application starts on `http://localhost:8080`.
 
 The runnable JAR is generated at `target/med-due-backend-0.0.1-SNAPSHOT.jar`.
 
+### Build the Docker image locally
+
+```bash
+docker build -t med-due-backend:local .
+docker run --rm -p 8080:8080 med-due-backend:local
+```
+
+## CI/CD build pipeline
+
+The `.github/workflows/build.yml` GitHub Actions workflow runs on every push and
+pull request targeting `main`:
+
+1. **Compile, test and package** – sets up JDK 25 and runs
+   `./mvnw clean verify`, compiling the application, running the test suite
+   (including the Spring Modulith module-boundary tests) and packaging the
+   Spring Boot JAR. The resulting JAR is uploaded as a workflow artifact.
+2. **Build and publish Docker image** – builds the multi-stage `Dockerfile`
+   (Maven build stage + minimal JRE runtime stage). On pushes to `main` the
+   image is published to the GitHub Container Registry at
+   `ghcr.io/medi-app-solution/med-due-backend`, tagged with the branch name,
+   the short commit SHA and `latest`. Pull request builds only verify that the
+   image builds successfully and are not pushed.
+
 ## Configuration
 
 Configuration lives in `src/main/resources/application.yml`. Sensitive values
