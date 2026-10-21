@@ -18,8 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   generating it.
 - PostgreSQL 18.6 Docker Compose development environment, development seed data,
   database setup script and `.env.example`.
-- Database setup documentation covering local development, Hetzner server
-  provisioning, firewall rules, migrations and connection verification.
+- Database setup documentation covering local development, existing-server
+  role/grant setup, migrations and connection verification.
 - README section linking the data model documentation and database setup
   instructions.
 - CI build pipeline (`.github/workflows/build.yml`): compiles, tests and

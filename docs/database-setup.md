@@ -5,6 +5,20 @@ migrations and Spring Data JPA for persistence. Flyway is the source of truth
 for the schema; Hibernate only validates the mapping with
 `spring.jpa.hibernate.ddl-auto=validate`.
 
+## Prerequisites
+
+- PostgreSQL 18.6 is already installed and reachable. PostgreSQL 18 is the
+  current stable major; check the
+  [official versioning page](https://www.postgresql.org/support/versioning/)
+  before changing the version.
+- An administrative PostgreSQL role can create roles/databases and grant
+  privileges.
+- Network access, TLS and firewall rules are managed by the environment.
+- For the local Docker setup: Docker Compose and JDK 25.
+
+Installing PostgreSQL, configuring `postgresql.conf` / `pg_hba.conf`, and
+managing firewalls are outside this project's setup.
+
 ## Roles and privileges
 
 | Role | Purpose | Privileges |
@@ -15,9 +29,9 @@ for the schema; Hibernate only validates the mapping with
 The application uses `med_due_app` for runtime queries and `med_due_owner` only
 for Flyway migrations. The owner password is supplied through
 `SPRING_FLYWAY_USER` / `SPRING_FLYWAY_PASSWORD`; it is not stored in the repository.
-On a server, the database setup script creates `med_due_owner` as a dedicated
-non-superuser login. In the local Docker setup it is the container's bootstrap
-user, which is acceptable for local development only.
+On a prepared server, the database setup script creates `med_due_owner` as a
+dedicated non-superuser login. In the local Docker setup it is the container's
+bootstrap user, which is acceptable for local development only.
 
 ## Configuration
 
@@ -41,12 +55,10 @@ cp .env.example .env
 
 ## Local development with Docker
 
-PostgreSQL 18 is the current stable major and the local image is pinned to the
-latest stable patch (`postgres:18.6-alpine`). Check the
-[official versioning page](https://www.postgresql.org/support/versioning/) before
-updating the image or server packages.
+The local image is pinned to the latest stable PostgreSQL patch
+(`postgres:18.6-alpine`).
 
-Start PostgreSQL 18:
+Start PostgreSQL:
 
 ```bash
 docker compose up -d
@@ -96,67 +108,9 @@ docker compose down
 
 Add `-v` only when you also want to delete the local database volume.
 
-## Hetzner server setup
+## Existing PostgreSQL server
 
-The commands below assume a Debian/Ubuntu host with PostgreSQL 18 installed via
-the PostgreSQL Apt repository. Adapt package names and service management for
-the actual server image.
-
-### 1. Install PostgreSQL
-
-```bash
-sudo apt update
-sudo apt install -y postgresql-common
-sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
-sudo apt install -y postgresql-18 postgresql-client-18
-```
-
-If the server is NixOS, declare PostgreSQL 18 through the server's NixOS
-configuration instead of using `apt`, for example:
-
-```nix
-services.postgresql = {
-  enable = true;
-  package = pkgs.postgresql_18;
-  enableTCPIP = true;
-  authentication = ''
-    hostssl med_due med_due_owner all scram-sha-256
-    hostssl med_due med_due_app all scram-sha-256
-  '';
-  settings = {
-    listen_addresses = "*";
-    password_encryption = "scram-sha-256";
-  };
-};
-```
-
-Restrict the actual source addresses in `pg_hba.conf` and in both firewalls; do
-not leave `all` as the source in a production configuration.
-
-### 2. Configure PostgreSQL
-
-Set the following in `postgresql.conf` (or the equivalent NixOS settings):
-
-```conf
-listen_addresses = '*'
-password_encryption = 'scram-sha-256'
-```
-
-Restrict `pg_hba.conf` entries to the team's source ranges. Prefer TLS:
-
-```conf
-hostssl med_due med_due_owner <team-cidr> scram-sha-256
-hostssl med_due med_due_app   <team-cidr> scram-sha-256
-```
-
-Use `host` instead of `hostssl` only if TLS is intentionally not enabled. Reload
-PostgreSQL after changing the configuration:
-
-```bash
-sudo systemctl reload postgresql
-```
-
-### 3. Create roles, database and grants
+### 1. Prepare roles, database and grants
 
 Run the database setup script from a trusted admin machine or from the server:
 
@@ -181,28 +135,7 @@ The script is idempotent and creates:
 Use `.pgpass` or a password manager instead of leaving `PGPASSWORD` in shell
 history where possible.
 
-### 4. Restrict network access
-
-UFW example:
-
-```bash
-sudo ufw default deny incoming
-sudo ufw allow from <admin-ip> to any port 22 proto tcp
-sudo ufw allow from <team-cidr> to any port 5432 proto tcp
-sudo ufw enable
-sudo ufw status verbose
-```
-
-In the Hetzner Cloud Firewall:
-
-- allow SSH only from administrator addresses,
-- allow TCP 5432 only from the team's addresses,
-- deny all other inbound traffic.
-
-Keep the rules in both firewalls consistent. Port 5432 must not be open to the
-public internet.
-
-### 5. Run migrations
+### 2. Run migrations
 
 Flyway runs automatically when the application starts. Provide the database
 environment variables to the deployed process (container or service manager):
@@ -219,7 +152,7 @@ export SPRING_FLYWAY_PASSWORD='<owner-password>'
 
 Do not put these values in the repository or in a committed Compose file.
 
-### 6. Seed development data
+### 3. Seed development data
 
 Only for local or shared development databases:
 
@@ -229,13 +162,11 @@ PGPASSWORD="$DB_PASSWORD" psql \
   -v ON_ERROR_STOP=1 -f db/seed.sql
 ```
 
-### 7. Verify the connection
-
-From an allowlisted machine:
+### 4. Verify the connection
 
 ```bash
 PGPASSWORD="$DB_PASSWORD" psql \
-  "host=$DB_HOST port=$DB_PORT dbname=$DB_NAME user=$DB_USER sslmode=require" \
+  -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
   -c '\dt'
 ```
 
@@ -252,7 +183,7 @@ Verify that the runtime role cannot create schema objects:
 
 ```bash
 PGPASSWORD="$DB_PASSWORD" psql \
-  "host=$DB_HOST port=$DB_PORT dbname=$DB_NAME user=$DB_USER sslmode=require" \
+  -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
   -c 'CREATE TABLE should_fail (id BIGINT)'
 ```
 

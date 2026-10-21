@@ -73,7 +73,7 @@ migration in
 
 The connection table is named `medication_user` (the `stock` table mentioned in
 issue #10). Flyway owns the schema; Hibernate only validates JPA mappings.
-Database roles, local Docker setup and the Hetzner runbook are documented in
+Database roles, local Docker usage and the migration workflow are documented in
 [`docs/database-setup.md`](docs/database-setup.md).
 
 ## Local setup
@@ -166,4 +166,4 @@ are read from `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`;
 Flyway uses the separate `SPRING_FLYWAY_USER` and `SPRING_FLYWAY_PASSWORD`.
 Sensitive values must be provided via environment variables and never committed
 to the repository. See [`docs/database-setup.md`](docs/database-setup.md) for
-the full setup and server runbook.
+the full database setup.
