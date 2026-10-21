@@ -1,8 +1,8 @@
 # Medi-App data model
 
 This document defines the normalized PostgreSQL data model for the Medi-App
-backend. It is the design reference for the tables implemented in
-[`db/schema.sql`](../db/schema.sql).
+backend. It is the design reference for the Flyway migration in
+[`V1__initial_schema.sql`](../src/main/resources/db/migration/V1__initial_schema.sql).
 
 
 ## Naming conventions
