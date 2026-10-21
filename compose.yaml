@@ -2,7 +2,7 @@ services:
   postgres:
     build:
       context: .
-      dockerfile: db/Dockerfile
+      dockerfile: db/postgres.Dockerfile
     image: med-due-postgres:local
     restart: unless-stopped
     environment:

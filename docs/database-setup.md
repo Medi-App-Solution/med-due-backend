@@ -58,7 +58,7 @@ cp .env.example .env
 
 The local image is based on the latest stable PostgreSQL patch
 (`postgres:18.6-alpine`) and is built from
-[`db/Dockerfile`](../db/Dockerfile). On first database initialization,
+[`db/postgres.Dockerfile`](../db/postgres.Dockerfile). On first database initialization,
 `db/init/10-create-app-user.sql` creates the app role and its grants; Compose
 creates the owner and database from the environment variables.
 
