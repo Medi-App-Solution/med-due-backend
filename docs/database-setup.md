@@ -41,7 +41,12 @@ cp .env.example .env
 
 ## Local development with Docker
 
-Start PostgreSQL 16:
+PostgreSQL 18 is the current stable major and the local image is pinned to the
+latest stable patch (`postgres:18.6-alpine`). Check the
+[official versioning page](https://www.postgresql.org/support/versioning/) before
+updating the image or server packages.
+
+Start PostgreSQL 18:
 
 ```bash
 docker compose up -d
@@ -93,7 +98,7 @@ Add `-v` only when you also want to delete the local database volume.
 
 ## Hetzner server setup
 
-The commands below assume a Debian/Ubuntu host with PostgreSQL 16 installed via
+The commands below assume a Debian/Ubuntu host with PostgreSQL 18 installed via
 the PostgreSQL Apt repository. Adapt package names and service management for
 the actual server image.
 
@@ -103,16 +108,16 @@ the actual server image.
 sudo apt update
 sudo apt install -y postgresql-common
 sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
-sudo apt install -y postgresql-16 postgresql-client-16
+sudo apt install -y postgresql-18 postgresql-client-18
 ```
 
-If the server is NixOS, declare PostgreSQL 16 through the server's NixOS
+If the server is NixOS, declare PostgreSQL 18 through the server's NixOS
 configuration instead of using `apt`, for example:
 
 ```nix
 services.postgresql = {
   enable = true;
-  package = pkgs.postgresql_16;
+  package = pkgs.postgresql_18;
   enableTCPIP = true;
   authentication = ''
     hostssl med_due med_due_owner all scram-sha-256

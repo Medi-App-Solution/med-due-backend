@@ -9,6 +9,8 @@ A Spring Boot REST API that serves the [medi-app-mobile](https://github.com/Medi
 - Java 25
 - Spring Boot 4.1.1
 - Spring Modulith 2.1.1
+- Spring Data JPA with Flyway (versions managed by Spring Boot)
+- PostgreSQL 18.6
 - Maven 3.9.16 (via Maven Wrapper)
 
 ## Architecture
