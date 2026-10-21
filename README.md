@@ -54,6 +54,21 @@ src/main/java/com/medapp/backend
 - **Global exception handler** returns a consistent JSON error shape to clients,
   so internal types are not exposed at the API boundary.
 
+## Data model
+
+The normalized PostgreSQL data model is documented in
+[`docs/data-model.md`](docs/data-model.md) and implemented in
+[`db/schema.sql`](db/schema.sql).
+
+| Table | Purpose |
+| --- | --- |
+| `users` | User accounts identified by email and secured with password hashes. |
+| `medications` | Shared medication catalog with an optional unique GTIN. |
+| `medication_user` | A user's medication entry with its disposal date and comments. |
+| `notifications` | Scheduled disposal-date reminders for a user's medication entry. |
+| `device_tokens` | Push-notification tokens registered by users. |
+
+
 ## Local setup
 
 ### Prerequisites
