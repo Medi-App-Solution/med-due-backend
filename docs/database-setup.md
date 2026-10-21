@@ -11,8 +11,9 @@ for the schema; Hibernate only validates the mapping with
   current stable major; check the
   [official versioning page](https://www.postgresql.org/support/versioning/)
   before changing the version.
-- An administrative PostgreSQL role can create roles/databases and grant
-  privileges.
+- For an existing server: the `med_due` database and `med_due_owner` role
+  already exist, and an administrative PostgreSQL role can create roles and
+  grant privileges.
 - Network access, TLS and firewall rules are managed by the environment.
 - For the local Docker setup: Docker Compose and JDK 25.
 
@@ -29,9 +30,9 @@ managing firewalls are outside this project's setup.
 The application uses `med_due_app` for runtime queries and `med_due_owner` only
 for Flyway migrations. The owner password is supplied through
 `SPRING_FLYWAY_USER` / `SPRING_FLYWAY_PASSWORD`; it is not stored in the repository.
-On a prepared server, the database setup script creates `med_due_owner` as a
-dedicated non-superuser login. In the local Docker setup it is the container's
-bootstrap user, which is acceptable for local development only.
+On a prepared server, `med_due_owner` must already exist and
+`db/init/10-create-app-user.sql` creates the app role and its grants. In the local
+Docker setup, Compose creates the owner and database automatically.
 
 ## Configuration
 
@@ -55,18 +56,19 @@ cp .env.example .env
 
 ## Local development with Docker
 
-The local image is pinned to the latest stable PostgreSQL patch
-(`postgres:18.6-alpine`).
+The local image is based on the latest stable PostgreSQL patch
+(`postgres:18.6-alpine`) and is built from
+[`db/Dockerfile`](../db/Dockerfile). On first database initialization,
+`db/init/10-create-app-user.sql` creates the app role and its grants; Compose
+creates the owner and database from the environment variables.
 
 Start PostgreSQL:
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
-The container initialization creates `med_due_owner`, `med_due_app`, the
-`med_due` database and the required grants. Load the environment and start the
-application:
+Load the environment and start the application:
 
 ```bash
 set -a
@@ -110,26 +112,26 @@ Add `-v` only when you also want to delete the local database volume.
 
 ## Existing PostgreSQL server
 
-### 1. Prepare roles, database and grants
+### 1. Create the application role and grants
 
-Run the database setup script from a trusted admin machine or from the server:
+The database and `med_due_owner` role are prerequisites. Connect to the
+application database as a PostgreSQL administrator (for example, the `postgres`
+superuser) and run the initialization SQL:
 
 ```bash
 set -a
 . ./.env
 set +a
 
-export PGPASSWORD='<postgres-admin-password>'
-export PG_ADMIN_URL='postgresql://postgres@<server-host>:5432/postgres'
-./db/scripts/setup-database.sh
+PGPASSWORD='<postgres-admin-password>' psql \
+  -h "$DB_HOST" -p "$DB_PORT" -U '<admin-user>' -d "$DB_NAME" \
+  -v ON_ERROR_STOP=1 -f db/init/10-create-app-user.sql
 ```
 
-The script is idempotent and creates:
+The SQL is idempotent and creates or updates:
 
-- `med_due_owner` as the database owner and Flyway role,
 - `med_due_app` as a non-superuser runtime role,
-- the `med_due` database,
-- schema, table and sequence grants for the app role,
+- `CONNECT`, schema usage, table DML and sequence grants for the app role,
 - default privileges so future Flyway-created tables are usable by the app role.
 
 Use `.pgpass` or a password manager instead of leaving `PGPASSWORD` in shell
