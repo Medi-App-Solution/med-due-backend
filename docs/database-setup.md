@@ -15,7 +15,7 @@ for the schema; Hibernate only validates the mapping with
 The application uses `med_due_app` for runtime queries and `med_due_owner` only
 for Flyway migrations. The owner password is supplied through
 `SPRING_FLYWAY_USER` / `SPRING_FLYWAY_PASSWORD`; it is not stored in the repository.
-On a server, the provisioning script creates `med_due_owner` as a dedicated
+On a server, the database setup script creates `med_due_owner` as a dedicated
 non-superuser login. In the local Docker setup it is the container's bootstrap
 user, which is acceptable for local development only.
 
@@ -158,7 +158,7 @@ sudo systemctl reload postgresql
 
 ### 3. Create roles, database and grants
 
-Run the provisioning script from a trusted admin machine or from the server:
+Run the database setup script from a trusted admin machine or from the server:
 
 ```bash
 set -a
@@ -167,7 +167,7 @@ set +a
 
 export PGPASSWORD='<postgres-admin-password>'
 export PG_ADMIN_URL='postgresql://postgres@<server-host>:5432/postgres'
-./db/scripts/provision.sh
+./db/scripts/setup-database.sh
 ```
 
 The script is idempotent and creates:

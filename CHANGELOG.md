@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Spring Data JPA setup with Flyway; Hibernate validates the schema instead of
   generating it.
 - PostgreSQL 18.6 Docker Compose development environment, development seed data,
-  role/database provisioning script and `.env.example`.
+  database setup script and `.env.example`.
 - Database setup documentation covering local development, Hetzner server
   provisioning, firewall rules, migrations and connection verification.
 - README section linking the data model documentation and database setup
