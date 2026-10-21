@@ -68,9 +68,6 @@ The normalized PostgreSQL data model is documented in
 | `notifications` | Scheduled disposal-date reminders for a user's medication entry. |
 | `device_tokens` | Push-notification tokens registered by users. |
 
-The connection table is named `medication_user` (the `stock` table mentioned in
-issue #10). Server provisioning, database roles and seed data are handled by
-issue #10; `db/schema.sql` is the authoritative table definition.
 
 ## Local setup
 
