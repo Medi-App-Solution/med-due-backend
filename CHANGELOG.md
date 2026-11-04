@@ -10,9 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Normalized PostgreSQL data model for users, medications, the
   `medication_user` inventory connection, notifications and device tokens,
   documented with an ER diagram in `docs/data-model.md`.
-- Initial `db/schema.sql` with primary/foreign keys, GTIN and status checks,
-  unique and lookup indexes, and `updated_at` triggers.
-- README section linking the data model documentation and schema.
+- Initial Flyway migration
+  (`src/main/resources/db/migration/V1__initial_schema.sql`) with primary/foreign
+  keys, GTIN and status checks, unique and lookup indexes, and `updated_at`
+  triggers.
+- Spring Data JPA setup with Flyway; Hibernate validates the schema instead of
+  generating it.
+- PostgreSQL 18.6 Docker Compose development environment built from a database
+  Dockerfile, with initialization SQL, development seed data and `.env.example`.
+- Database setup documentation covering local development, existing-server
+  role/grant setup, migrations and connection verification.
+- README section linking the data model documentation and database setup
+  instructions.
 - CI build pipeline (`.github/workflows/build.yml`): compiles, tests and
   packages the backend with Maven on every push/PR to `main`, uploads the
   JAR as a build artifact and builds/publishes a Docker image to the GitHub

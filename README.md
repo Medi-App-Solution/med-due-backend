@@ -9,6 +9,8 @@ A Spring Boot REST API that serves the [medi-app-mobile](https://github.com/Medi
 - Java 25
 - Spring Boot 4.1.1
 - Spring Modulith 2.1.1
+- Spring Data JPA with Flyway (versions managed by Spring Boot)
+- PostgreSQL 18.6
 - Maven 3.9.16 (via Maven Wrapper)
 
 ## Architecture
@@ -57,8 +59,9 @@ src/main/java/com/medapp/backend
 ## Data model
 
 The normalized PostgreSQL data model is documented in
-[`docs/data-model.md`](docs/data-model.md) and implemented in
-[`db/schema.sql`](db/schema.sql).
+[`docs/data-model.md`](docs/data-model.md) and implemented as a Flyway
+migration in
+[`src/main/resources/db/migration/V1__initial_schema.sql`](src/main/resources/db/migration/V1__initial_schema.sql).
 
 | Table | Purpose |
 | --- | --- |
@@ -68,17 +71,49 @@ The normalized PostgreSQL data model is documented in
 | `notifications` | Scheduled disposal-date reminders for a user's medication entry. |
 | `device_tokens` | Push-notification tokens registered by users. |
 
+The connection table is named `medication_user` (the `stock` table mentioned in
+issue #10). Flyway owns the schema; Hibernate only validates JPA mappings.
+Database roles, local Docker usage and the migration workflow are documented in
+[`docs/database-setup.md`](docs/database-setup.md).
 
 ## Local setup
 
 ### Prerequisites
 
 - JDK 25
+- Docker with Docker Compose for the local PostgreSQL database
+
+### Start the database
+
+```bash
+cp .env.example .env
+# Edit .env and replace the placeholder passwords.
+docker compose up -d
+```
 
 ### Run locally
 
+Start the application from the project root:
+
 ```bash
 ./mvnw spring-boot:run
+```
+
+Spring Boot imports `.env` automatically; Docker Compose reads the same file.
+Flyway applies pending migrations on startup. The application connects to the
+local database as `med_due_app`; migrations run as `med_due_owner`.
+
+Optionally load development data. Load `.env` into the shell first, because
+`psql` does not read it:
+
+```bash
+set -a
+. ./.env
+set +a
+
+PGPASSWORD="$DB_PASSWORD" psql \
+  -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
+  -v ON_ERROR_STOP=1 -f db/seed.sql
 ```
 
 The application starts on `http://localhost:8080`.
@@ -97,12 +132,18 @@ The application starts on `http://localhost:8080`.
 
 The runnable JAR is generated at `target/med-due-backend-0.0.1-SNAPSHOT.jar`.
 
+The PostgreSQL migration tests use Testcontainers and are skipped automatically
+when Docker is not available. They run in CI, where Docker is present.
+
 ### Build the Docker image locally
 
 ```bash
 docker build -t med-due-backend:local .
-docker run --rm -p 8080:8080 med-due-backend:local
+docker run --rm -p 8080:8080 --env-file .env med-due-backend:local
 ```
+
+The container needs a reachable PostgreSQL instance; adjust `DB_HOST` in the
+environment when the database is not on the container's localhost.
 
 ## CI/CD build pipeline
 
@@ -111,8 +152,9 @@ pull request targeting `main`:
 
 1. **Compile, test and package** – sets up JDK 25 and runs
    `./mvnw clean verify`, compiling the application, running the test suite
-   (including the Spring Modulith module-boundary tests) and packaging the
-   Spring Boot JAR. The resulting JAR is uploaded as a workflow artifact.
+   (including the Spring Modulith module-boundary and PostgreSQL/Testcontainers
+   migration tests) and packaging the Spring Boot JAR. The resulting JAR is
+   uploaded as a workflow artifact.
 2. **Build and publish Docker image** – builds the multi-stage `Dockerfile`
    (Maven build stage + minimal JRE runtime stage). On pushes to `main` the
    image is published to the GitHub Container Registry at
@@ -122,6 +164,9 @@ pull request targeting `main`:
 
 ## Configuration
 
-Configuration lives in `src/main/resources/application.yml`. Sensitive values
-(e.g. database credentials) should be provided via environment variables and
-must never be committed to the repository.
+Configuration lives in `src/main/resources/application.yml`. Database settings
+are read from `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`;
+Flyway uses the separate `SPRING_FLYWAY_USER` and `SPRING_FLYWAY_PASSWORD`.
+Sensitive values must be provided via environment variables and never committed
+to the repository. See [`docs/database-setup.md`](docs/database-setup.md) for
+the full database setup.
