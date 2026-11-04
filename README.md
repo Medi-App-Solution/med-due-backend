@@ -93,21 +93,24 @@ docker compose up -d
 
 ### Run locally
 
-Load the database settings and start the application:
+Start the application from the project root:
+
+```bash
+./mvnw spring-boot:run
+```
+
+Spring Boot imports `.env` automatically; Docker Compose reads the same file.
+Flyway applies pending migrations on startup. The application connects to the
+local database as `med_due_app`; migrations run as `med_due_owner`.
+
+Optionally load development data. Load `.env` into the shell first, because
+`psql` does not read it:
 
 ```bash
 set -a
 . ./.env
 set +a
-./mvnw spring-boot:run
-```
 
-Flyway applies pending migrations on startup. The application connects to the
-local database as `med_due_app`; migrations run as `med_due_owner`.
-
-Optionally load development data:
-
-```bash
 PGPASSWORD="$DB_PASSWORD" psql \
   -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
   -v ON_ERROR_STOP=1 -f db/seed.sql
