@@ -12,8 +12,8 @@ public record JwtProperties(String secret, String issuer, Duration expiration) {
 
     public JwtProperties {
         if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
-            throw new IllegalArgumentException(
-                    "app.security.jwt.secret must be at least " + MIN_SECRET_BYTES + " bytes long");
+            throw new IllegalArgumentException("app.security.jwt.secret (env JWT_SECRET) must be set and at least "
+                    + MIN_SECRET_BYTES + " bytes long");
         }
         if (issuer == null || issuer.isBlank()) {
             issuer = "med-due-backend";
