@@ -68,7 +68,14 @@ Start PostgreSQL:
 docker compose up -d --build
 ```
 
-Flyway applies `src/main/resources/db/migration` automatically on startup. The
+Start the application from the project root:
+
+```bash
+./mvnw spring-boot:run
+```
+
+Spring Boot imports `.env` automatically; Compose reads the same file. Flyway
+applies `src/main/resources/db/migration` automatically on startup. The
 service is available at `http://localhost:8080`.
 
 The seed file contains a local-only demo account:
@@ -81,4 +88,16 @@ docker compose down
 ```
 
 Add `-v` only when you also want to delete the local database volume.
+Initialization SQL runs only when the volume is first created. If you change
+credentials in `.env` afterwards, recreate the volume with
+`docker compose down -v && docker compose up -d --build`.
+
+PostgreSQL 18 stores its cluster below `/var/lib/postgresql/<major>/docker`,
+so the Compose volume mounts `/var/lib/postgresql`. Remove a volume created by
+an older Compose file before starting the database:
+
+```bash
+docker compose down -v
+docker compose up -d --build
+```
 
