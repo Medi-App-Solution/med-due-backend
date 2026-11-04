@@ -1,0 +1,57 @@
+name: PR Gate
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  JAVA_VERSION: ${{ vars.JAVA_VERSION }}
+  JAVA_DISTRIBUTION: ${{ vars.JAVA_DISTRIBUTION }}
+
+permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  warmup-caches:
+    name: Warm up Caches
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Java Environment
+        uses: .github/actions/setup-java-maven
+
+      - name: Download Maven Dependencies
+        run: ./mvnw dependency:go-offline
+
+  run-backend-tests:
+    name: Backend Tests
+    needs: warmup-caches
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Java Environment (Hits Cache)
+        uses: .github/actions/setup-java-maven
+
+      - name: Compile
+        run: ./mvnw test-compile
+
+      - parallel:
+          - name: Run Unit Tests
+            run: ./mvnw verify -DskipITs
+
+          - name: Run Integration Tests
+            run: ./mvnw verify -DskipUTs
+
+      - name: Upload Test Reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: target/*-reports/
