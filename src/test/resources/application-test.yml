@@ -8,4 +8,9 @@ spring:
     enabled: false
   jpa:
     hibernate:
-      ddl-auto: none
+      ddl-auto: create-drop
+
+app:
+  security:
+    jwt:
+      secret: test-secret-for-jwt-signing-at-least-32-bytes

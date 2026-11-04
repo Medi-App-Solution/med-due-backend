@@ -24,6 +24,8 @@ modules are still built and deployed as a single application.
 ┌──────────────────────────────────────────────────────────────┐
 │  home        application info endpoint (/api/v1/info)        │
 ├──────────────────────────────────────────────────────────────┤
+│  auth        registration, login and JWT security (/api/auth)│
+├──────────────────────────────────────────────────────────────┤
 │  shared      cross-cutting infrastructure (OPEN module)      │
 │              e.g. global exception handling                  │
 └──────────────────────────────────────────────────────────────┘
@@ -87,7 +89,7 @@ Database roles, local Docker usage and the migration workflow are documented in
 
 ```bash
 cp .env.example .env
-# Edit .env and replace the placeholder passwords.
+# Edit .env and replace the placeholder passwords and JWT_SECRET.
 docker compose up -d
 ```
 
@@ -170,3 +172,31 @@ Flyway uses the separate `SPRING_FLYWAY_USER` and `SPRING_FLYWAY_PASSWORD`.
 Sensitive values must be provided via environment variables and never committed
 to the repository. See [`docs/database-setup.md`](docs/database-setup.md) for
 the full database setup.
+
+JWT settings are read from `JWT_SECRET` (required, HMAC-SHA256 key with at
+least 32 bytes, e.g. `openssl rand -base64 48`) and `JWT_EXPIRATION` (token
+lifetime, default `1h`).
+
+## Authentication
+
+The `auth` module issues stateless JWT access tokens (HS256) and validates them
+with Spring Security's OAuth2 resource server (signature, expiry and issuer).
+Passwords are stored as BCrypt hashes in `users.password_hash`; emails are
+normalized to lowercase.
+
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/register` | public | Creates a user (`{"email", "password"}`, password 8–72 characters and max. 72 bytes) and returns a token. `409` if the email exists. |
+| `POST` | `/api/auth/login` | public | Returns a token for valid credentials, otherwise `401`. |
+| `GET` | `/api/auth/me` | Bearer | Returns `id` and `email` of the authenticated user. |
+
+Token response:
+
+```json
+{ "accessToken": "<jwt>", "tokenType": "Bearer", "expiresIn": 3600 }
+```
+
+Send the token as `Authorization: Bearer <jwt>`. The token subject (`sub`) is
+the user id. Apart from register/login, `/api/v1/info`, `/actuator/health` and
+`/actuator/info`, all endpoints require a valid token. After loading
+`db/seed.sql`, the demo user `demo@med-due.local` / `demo-password` can log in.
