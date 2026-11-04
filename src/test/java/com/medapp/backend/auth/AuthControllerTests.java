@@ -138,7 +138,7 @@ class AuthControllerTests {
                 .andReturn().getResponse().getContentAsString();
         String token = JsonPath.read(response, "$.accessToken");
 
-        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("carol@example.com"))
                 .andExpect(jsonPath("$.id").isNumber());
@@ -169,12 +169,12 @@ class AuthControllerTests {
 
     @Test
     void protectedEndpointRequiresToken() throws Exception {
-        mockMvc.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
     }
 
     @Test
     void protectedEndpointRejectsInvalidToken() throws Exception {
-        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer invalid.token.value"))
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer invalid.token.value"))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -185,13 +185,13 @@ class AuthControllerTests {
     }
 
     private ResultActions register(String email, String password) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/register")
+        return mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(credentials(email, password)));
     }
 
     private ResultActions login(String email, String password) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/login")
+        return mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(credentials(email, password)));
     }
