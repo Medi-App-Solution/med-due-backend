@@ -2,4 +2,6 @@
 .github
 target
 *.md
+.env
+.env.*
 .mvn/wrapper/maven-wrapper.jar
