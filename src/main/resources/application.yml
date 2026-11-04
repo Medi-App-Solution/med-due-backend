@@ -41,3 +41,9 @@ management:
 
 app:
   version: 0.0.1-SNAPSHOT
+  security:
+    jwt:
+      # HMAC-SHA256 signing key, at least 32 bytes. Must be provided via environment variable.
+      secret: ${JWT_SECRET}
+      issuer: med-due-backend
+      expiration: ${JWT_EXPIRATION:1h}
