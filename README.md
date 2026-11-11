@@ -95,21 +95,24 @@ docker compose up -d
 
 ### Run locally
 
-Load the database settings and start the application:
+Start the application from the project root:
+
+```bash
+./mvnw spring-boot:run
+```
+
+Spring Boot imports `.env` automatically; Docker Compose reads the same file.
+Flyway applies pending migrations on startup. The application connects to the
+local database as `med_due_app`; migrations run as `med_due_owner`.
+
+Optionally load development data. Load `.env` into the shell first, because
+`psql` does not read it:
 
 ```bash
 set -a
 . ./.env
 set +a
-./mvnw spring-boot:run
-```
 
-Flyway applies pending migrations on startup. The application connects to the
-local database as `med_due_app`; migrations run as `med_due_owner`.
-
-Optionally load development data:
-
-```bash
 PGPASSWORD="$DB_PASSWORD" psql \
   -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
   -v ON_ERROR_STOP=1 -f db/seed.sql
@@ -141,19 +144,19 @@ docker build -t med-due-backend:local .
 docker run --rm -p 8080:8080 --env-file .env med-due-backend:local
 ```
 
-The container needs a reachable PostgreSQL instance; adjust `DB_HOST` in the
-environment when the database is not on the container's localhost.
+## Tests
+
+```bash
+./mvnw verify            # both
+./mvnw verify -DskipITs  # unit
+./mvnw verify -DskipUTs  # integration
+```
 
 ## CI/CD build pipeline
 
-The `.github/workflows/build.yml` GitHub Actions workflow runs on every push and
-pull request targeting `main`:
+- `pr-gate.yml` (pull requests): warms up the Maven cache, compiles, then runs
+  unit and integration tests in parallel. Test reports are uploaded on failure.
 
-1. **Compile, test and package** – sets up JDK 25 and runs
-   `./mvnw clean verify`, compiling the application, running the test suite
-   (including the Spring Modulith module-boundary and PostgreSQL/Testcontainers
-   migration tests) and packaging the Spring Boot JAR. The resulting JAR is
-   uploaded as a workflow artifact.
 2. **Build and publish Docker image** – builds the multi-stage `Dockerfile`
    (Maven build stage + minimal JRE runtime stage). On pushes to `main` the
    image is published to the GitHub Container Registry at

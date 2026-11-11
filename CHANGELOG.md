@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Integration test setup with Maven failsafe (`*IT` classes, `-DskipUTs` /
+  `-DskipITs` to run one kind only), a `StatusServiceTests` unit test and a
+  `StatusControllerIT` integration test.
+- CI split into a PR gate (`pr-gate.yml`) and a `main` workflow (`main.yml`).
+  The PR gate fills the Maven cache in a warmup job, then one test job
+  compiles and runs unit and integration tests as parallel steps. The `main` workflow packages the JAR and publishes the Docker image.
+  The JDK version comes from the `JAVA_VERSION` repository variable.
 - Normalized PostgreSQL data model for users, medications, the
   `medication_user` inventory connection, notifications and device tokens,
   documented with an ER diagram in `docs/data-model.md`.
