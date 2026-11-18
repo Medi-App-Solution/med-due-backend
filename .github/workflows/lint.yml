@@ -1,0 +1,50 @@
+name: Lint
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: ${{ vars.JAVA_VERSION }}
+  JAVA_DISTRIBUTION: ${{ vars.JAVA_DISTRIBUTION }}
+
+jobs:
+  format:
+    name: Formatting (Spotless)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Java Environment
+        uses: ./.github/actions/setup-java-maven
+
+      - name: Check formatting
+        run: ./mvnw --batch-mode spotless:check
+
+  checkstyle:
+    name: Code Rules (Checkstyle)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Java Environment
+        uses: ./.github/actions/setup-java-maven
+
+      - name: Run Checkstyle
+        run: ./mvnw --batch-mode checkstyle:check
+
+      - name: Upload Checkstyle Report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: checkstyle-report
+          path: target/checkstyle-result.xml
