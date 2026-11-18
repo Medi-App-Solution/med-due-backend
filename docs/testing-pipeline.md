@@ -1,34 +1,54 @@
 # Testing Pipeline – Backend
 
-The pipelines run automatically on **GitHub Actions**, on Linux computers (Ubuntu) in the cloud.
-You see every run in the GitHub repository under the **Actions** tab.
-Both pipelines can also be started by hand there with **Run workflow**.
+Die Workflows laufen auf GitHub Actions mit Ubuntu. Die Konfiguration beschreibt
+das vorgesehene Verhalten; diese Dokumentation belegt keinen erfolgreichen Lauf.
 
 ## PR Gate (`.github/workflows/pr-gate.yml`)
 
-**Runs when:** a pull request to `main` is opened or updated. A new push stops the old run.
-
-**Purpose:** test every change before it goes into `main`.
-
-| Job               | What it does                                                         | How                                       |
-|-------------------|----------------------------------------------------------------------|-------------------------------------------|
-| Warm up Caches    | Downloads Java and all libraries once, so the next jobs are faster.  | `./mvnw dependency:go-offline`            |
-| Unit Tests        | Tests small pieces of code alone. Saves a report if a test fails.    | `./mvnw verify -DskipITs`                 |
-| Integration Tests | Tests that the parts work together, e.g. server and database. Saves a report if a test fails. | `./mvnw verify -DskipUTs` |
-
-Order: **Warm up Caches** first, then **Unit Tests** and **Integration Tests** at the same time.
+Startet bei Pull Requests nach `main` oder manuell. Neue Pushes brechen ältere
+PR-Läufe ab. Der Job **Warm up Caches** führt zuerst die Python-Tests der
+Release-Logik aus und lädt dann die Maven-Abhängigkeiten. Danach laufen
+**Unit Tests** (`./mvnw verify -DskipITs`) und **Integration Tests**
+(`./mvnw verify -DskipUTs`) parallel. Bei Fehlern werden Testberichte hochgeladen.
+Der PR-Gate veröffentlicht keine Artefakt-Releases oder Images und prüft
+keinen Container-Build.
 
 ## Main (`.github/workflows/main.yml`)
 
-**Runs when:** a change is merged into `main`.
+Startet bei Pushes auf `main`, `feature/**` und `fix/**`. Ein manueller Start
+benötigt einen vorhandenen Major-Tag in `release_tag`. Ein Tag-Push allein
+startet den Workflow nicht.
 
-**Purpose:** test the server again on `main`, build it and publish it.
+Der Job **Test, build and release** bestimmt zuerst Version und Commit. Er
+führt danach Abhängigkeitsauflösung, Docker-Verfügbarkeitsprüfung, Unit- und
+Integrationstests sowie den JAR- und Container-Build nacheinander aus.
+Dateiartefakte werden auf Vollständigkeit, leere Dateien und eingebettete
+Versionen geprüft. Die Pipeline erstellt Metadaten und SHA-256-Prüfsummen.
+Beim Release wird das JAR im Container mit dem geprüften JAR verglichen.
 
-| Job                               | What it does                                                                 | How                                  |
-|-----------------------------------|------------------------------------------------------------------------------|--------------------------------------|
-| Unit Tests                        | Same as in the PR Gate. Saves a report if a test fails.                      | `./mvnw verify -DskipITs`            |
-| Integration Tests                 | Same as in the PR Gate. Saves a report if a test fails.                      | `./mvnw verify -DskipUTs`            |
-| Package JAR                       | Builds the server as one `.jar` file. Downloadable on the run page for 14 days. | `./mvnw clean package -DskipTests` |
-| Build and publish Docker image    | Builds a Docker image of the server and uploads it to `ghcr.io`, tagged `main`, the short commit code and `latest`. | `docker/build-push-action` |
+Erst nach erfolgreichen Tests und Builds werden die Dateipakete für 14 Tage
+in Actions abgelegt. Feature-/fix-Pushes und gültige manuelle Major-Läufe
+veröffentlichen danach in GitHub Releases und der bestehenden GHCR-Registry.
+`main` führt die Prüfungen und Builds aus, erstellt aber keinen Release und
+pusht kein Image. Fehler blockieren alle nachfolgenden Schritte; Testberichte
+werden bei Fehlern soweit vorhanden trotzdem hochgeladen.
 
-All four jobs run at the same time. The build and the Docker image do not wait for the tests: a failing test turns the run red, but the image is still published.
+Der Main-Workflow verlangt einen erreichbaren Docker-Daemon, damit die
+Testcontainers-Datenbanktests nicht wegen fehlendem Docker übersprungen werden.
+Die vorhandenen Testcontainers-Tests behalten ihr lokales Skip-Verhalten bei.
+
+## Lokal prüfen
+
+```bash
+python3 -m unittest discover -s scripts/tests -v
+./mvnw verify            # Unit- und Integrationstests
+./mvnw verify -DskipITs  # Nur Surefire-Gruppe, einschliesslich Migrationstests
+./mvnw verify -DskipUTs  # Nur Failsafe-Gruppe (*IT)
+```
+
+Für vollständige Datenbanktests muss Docker laufen. `JAVA_VERSION` und
+`JAVA_DISTRIBUTION` bleiben die vorhandenen Repository-Variablen für CI.
+
+Details zu Versionen, Jobs, Ablageorten, Rechten, Konflikten und Wiederholungen:
+[Artefaktverwaltung](artifact-management.md). Der vereinbarte Teamablauf ist in
+[Sourcecode- und Artefaktverwaltung im Team](team-development.md) beschrieben.

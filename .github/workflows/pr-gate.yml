@@ -23,6 +23,9 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
 
+      - name: Test release logic
+        run: python3 -m unittest discover -s scripts/tests -v
+
       - name: Setup Java Environment
         uses: ./.github/actions/setup-java-maven
 

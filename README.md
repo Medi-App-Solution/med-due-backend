@@ -152,15 +152,23 @@ docker run --rm -p 8080:8080 --env-file .env med-due-backend:local
 
 ## CI/CD build pipeline
 
-- `pr-gate.yml` (pull requests): warms up the Maven cache, compiles, then runs
-  unit and integration tests in parallel. Test reports are uploaded on failure.
+- `pr-gate.yml`: tests release scripts, warms the Maven cache and runs unit
+  and integration tests in parallel for pull requests to `main`.
+- `main.yml`: resolves the version and commit before building, runs tests,
+  packages and verifies the JAR, then builds the container. Pushes to
+  `feature/**` create a minor release; pushes to `fix/**` create a patch
+  release. A manual run with an existing `vMAJOR.0.0` tag creates the next
+  major release from that exact tagged commit. Tag pushes alone do not run it.
+- Pushes to `main` run checks and builds, without publishing another release
+  or pushing an image. File artifacts remain available in Actions for 14 days.
+- Releases use the same version for the embedded application version, JAR,
+  GitHub Release and image at `ghcr.io/medi-app-solution/med-due-backend`.
 
-2. **Build and publish Docker image** – builds the multi-stage `Dockerfile`
-   (Maven build stage + minimal JRE runtime stage). On pushes to `main` the
-   image is published to the GitHub Container Registry at
-   `ghcr.io/medi-app-solution/med-due-backend`, tagged with the branch name,
-   the short commit SHA and `latest`. Pull request builds only verify that the
-   image builds successfully and are not pushed.
+Documentation (German):
+
+- [Test and build pipeline](docs/testing-pipeline.md)
+- [Artifact management, version rules and manual major releases](docs/artifact-management.md)
+- [Source and artifact management in the team](docs/team-development.md)
 
 ## Configuration
 
