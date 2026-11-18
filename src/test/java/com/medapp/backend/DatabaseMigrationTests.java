@@ -1,9 +1,10 @@
 package com.medapp.backend;
 
-import java.util.List;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.persistence.EntityManager;
-
+import java.util.List;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,9 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @Testcontainers(disabledWithoutDocker = true)
@@ -47,12 +45,7 @@ class DatabaseMigrationTests {
     void appliesInitialMigrationAndCreatesTables() {
         assertEquals("1", flyway.info().current().getVersion().getVersion());
 
-        List<String> tables = List.of(
-                "users",
-                "medications",
-                "medication_user",
-                "notifications",
-                "device_tokens");
+        List<String> tables = List.of("users", "medications", "medication_user", "notifications", "device_tokens");
 
         for (String table : tables) {
             assertTrue(tableExists(table), () -> "Missing table: " + table);
@@ -70,7 +63,8 @@ class DatabaseMigrationTests {
     }
 
     private boolean tableExists(String table) {
-        Number count = (Number) entityManager.createNativeQuery("""
+        Number count = (Number) entityManager
+                .createNativeQuery("""
                         SELECT count(*)
                         FROM information_schema.tables
                         WHERE table_schema = 'public' AND table_name = :table
@@ -81,9 +75,8 @@ class DatabaseMigrationTests {
     }
 
     private long count(String table) {
-        Number count = (Number) entityManager
-                .createNativeQuery("SELECT count(*) FROM " + table)
-                .getSingleResult();
+        Number count = (Number)
+                entityManager.createNativeQuery("SELECT count(*) FROM " + table).getSingleResult();
         return count.longValue();
     }
 }
