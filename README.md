@@ -142,25 +142,28 @@ docker build -t med-due-backend:local .
 docker run --rm -p 8080:8080 --env-file .env med-due-backend:local
 ```
 
+
 The container needs a reachable PostgreSQL instance; adjust `DB_HOST` in the
 environment when the database is not on the container's localhost.
+=======
+## Tests
+
+```bash
+./mvnw verify            # both
+./mvnw verify -DskipITs  # unit
+./mvnw verify -DskipUTs  # integration
+```
+
 
 ## CI/CD build pipeline
 
-The `.github/workflows/build.yml` GitHub Actions workflow runs on every push and
-pull request targeting `main`:
+- `pr-gate.yml` (pull requests): warms up the Maven cache, compiles, then runs
+  unit and integration tests in parallel. Test reports are uploaded on failure.
+- `main.yml` (push to `main`): packages the JAR and publishes the Docker image
+  to `ghcr.io/medi-app-solution/med-due-backend`.
+======
+Repository variables `JAVA_VERSION` and `JAVA_DISTRIBUTION` set the JDK.
 
-1. **Compile, test and package** – sets up JDK 25 and runs
-   `./mvnw clean verify`, compiling the application, running the test suite
-   (including the Spring Modulith module-boundary and PostgreSQL/Testcontainers
-   migration tests) and packaging the Spring Boot JAR. The resulting JAR is
-   uploaded as a workflow artifact.
-2. **Build and publish Docker image** – builds the multi-stage `Dockerfile`
-   (Maven build stage + minimal JRE runtime stage). On pushes to `main` the
-   image is published to the GitHub Container Registry at
-   `ghcr.io/medi-app-solution/med-due-backend`, tagged with the branch name,
-   the short commit SHA and `latest`. Pull request builds only verify that the
-   image builds successfully and are not pushed.
 
 ## Configuration
 

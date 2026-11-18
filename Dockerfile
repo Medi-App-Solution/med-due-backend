@@ -1,7 +1,10 @@
 # syntax=docker/dockerfile:1
 
+# Overridden in CI from the JAVA_VERSION repository variable.
+ARG JAVA_VERSION=25
+
 # --- Build stage -----------------------------------------------------------
-FROM eclipse-temurin:25-jdk AS build
+FROM eclipse-temurin:${JAVA_VERSION}-jdk AS build
 WORKDIR /workspace
 
 # Leverage Docker layer caching: resolve dependencies before copying sources.
@@ -14,7 +17,7 @@ RUN ./mvnw -B -ntp clean package -DskipTests \
     && mv target/med-due-backend-*.jar target/app.jar
 
 # --- Runtime stage -----------------------------------------------------------
-FROM eclipse-temurin:25-jre AS runtime
+FROM eclipse-temurin:${JAVA_VERSION}-jre AS runtime
 WORKDIR /app
 
 # Run as a non-root user.
