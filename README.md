@@ -145,10 +145,9 @@ docker build -t med-due-backend:local .
 docker run --rm -p 8080:8080 --env-file .env med-due-backend:local
 ```
 
-
 The container needs a reachable PostgreSQL instance; adjust `DB_HOST` in the
 environment when the database is not on the container's localhost.
-=======
+
 ## Tests
 
 ```bash
@@ -171,13 +170,25 @@ weekly. Details: [`docs/code-guidelines.md`](docs/code-guidelines.md).
 
 ## CI/CD build pipeline
 
-- `pr-gate.yml` (pull requests): warms up the Maven cache, compiles, then runs
-  unit and integration tests in parallel. Test reports are uploaded on failure.
-- `main.yml` (push to `main`): packages the JAR and publishes the Docker image
-  to `ghcr.io/medi-app-solution/med-due-backend`.
-======
+- `pr-gate.yml`: tests release scripts, warms the Maven cache and runs unit
+  and integration tests in parallel for pull requests to `main`.
+- `main.yml`: resolves the version and commit before building, runs tests,
+  packages and verifies the JAR, then builds the container. Pushes to
+  `feature/**` create a minor release; pushes to `fix/**` or `bugfix/**` create a patch
+  release. A manual run with an existing `vMAJOR.0.0` tag creates the next
+  major release from that exact tagged commit. Tag pushes alone do not run it.
+- Pushes to `main` run checks and builds, without publishing another release
+  or pushing an image. File artifacts remain available in Actions for 14 days.
+- Releases use the same version for the embedded application version, JAR,
+  GitHub Release and image at `ghcr.io/medi-app-solution/med-due-backend`.
+
 Repository variables `JAVA_VERSION` and `JAVA_DISTRIBUTION` set the JDK.
 
+Documentation (German):
+
+- [Test and build pipeline](docs/testing-pipeline.md)
+- [Artifact management, version rules and manual major releases](docs/artifact-management.md)
+- [Source and artifact management in the team](docs/team-development.md)
 
 ## Configuration
 

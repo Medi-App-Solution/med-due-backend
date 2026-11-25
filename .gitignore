@@ -3,3 +3,7 @@ target/
 .env
 .env.*
 !.env.example
+
+# Local release verification outputs
+dist/
+__pycache__/

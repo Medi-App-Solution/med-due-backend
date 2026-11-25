@@ -2,136 +2,210 @@ name: Main
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/**', 'fix/**', 'bugfix/**']
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing tag for the next major release, for example v2.0.0'
+        required: true
+        type: string
 
+# One shared lock across branches, held from version resolution to publication.
+# GitHub may replace a pending run with a newer one; running releases are not cancelled.
 concurrency:
-  group: main-${{ github.ref }}
+  group: backend-release
   cancel-in-progress: false
 
 permissions:
   contents: read
-  packages: write
 
 env:
   JAVA_VERSION: ${{ vars.JAVA_VERSION }}
   JAVA_DISTRIBUTION: ${{ vars.JAVA_DISTRIBUTION }}
 
 jobs:
-  warmup-caches:
-    name: Warm up Caches
+  pipeline:
+    name: Test, build and release
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - name: Checkout Code
+      - name: Checkout workflow source and all tags
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Test release logic
+        run: python3 -m unittest discover -s scripts/tests -v
+
+      - name: Resolve version and source commit before build
+        id: plan
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          python3 scripts/release.py resolve
+          mkdir -p "$RUNNER_TEMP/backend-release"
+          cp scripts/release.py scripts/release_preflight.py Dockerfile "$RUNNER_TEMP/backend-release/"
 
       - name: Setup Java Environment
         uses: ./.github/actions/setup-java-maven
 
-      - name: Download Maven Dependencies
-        run: ./mvnw dependency:go-offline
+      - name: Checkout exact planned commit
+        env:
+          SOURCE_COMMIT: ${{ steps.plan.outputs.commit }}
+        run: |
+          git checkout --detach "$SOURCE_COMMIT"
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
 
-  unit-tests:
-    name: Unit Tests
-    needs: warmup-caches
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
+      - name: Set release version in Maven and application configuration
+        if: steps.plan.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: python3 "$RUNNER_TEMP/backend-release/release.py" set-version --version "$VERSION"
 
-      - name: Setup Java Environment
-        uses: ./.github/actions/setup-java-maven
+      - name: Warm up Maven cache
+        run: ./mvnw -B -ntp dependency:go-offline
 
-      - name: Run Unit Tests
-        run: ./mvnw verify -DskipITs
+      # The existing Testcontainers tests skip without Docker. Require Docker in CI.
+      - name: Require Docker for database tests
+        run: docker info
 
-      - name: Upload Test Reports
+      - name: Unit tests including database migrations
+        run: ./mvnw -B -ntp verify -DskipITs
+
+      - name: Integration tests
+        run: ./mvnw -B -ntp verify -DskipUTs
+
+      - name: Upload test reports on failure
         if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: unit-test-reports
-          path: target/surefire-reports/
-
-  integration-tests:
-    name: Integration Tests
-    needs: warmup-caches
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup Java Environment
-        uses: ./.github/actions/setup-java-maven
-
-      - name: Run Integration Tests
-        run: ./mvnw verify -DskipUTs
-
-      - name: Upload Test Reports
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: integration-test-reports
-          path: target/failsafe-reports/
-
-  build:
-    name: Package JAR
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up JDK ${{ vars.JAVA_VERSION }}
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: ${{ vars.JAVA_VERSION }}
-          cache: maven
-
-      - name: Package with Maven
-        run: ./mvnw clean package -DskipTests
-
-      - name: Upload build artifact (JAR)
-        uses: actions/upload-artifact@v7
-        with:
-          name: med-due-backend-jar
-          path: target/med-due-backend-*.jar
-          if-no-files-found: error
+          name: test-reports-${{ github.run_id }}
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
           retention-days: 14
 
-  docker:
-    name: Build and publish Docker image
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - name: Package tested source
+        run: ./mvnw -B -ntp package -DskipTests
+
+      - name: Verify JAR, metadata and checksums
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          SOURCE_COMMIT: ${{ steps.plan.outputs.commit }}
+          IS_RELEASE: ${{ steps.plan.outputs.release }}
+        run: |
+          python3 "$RUNNER_TEMP/backend-release/release.py" bundle --version "$VERSION" --commit "$SOURCE_COMMIT"
+          (cd dist && sha256sum --check SHA256SUMS)
+
+      - name: Set image name
+        id: image
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          repository="${GITHUB_REPOSITORY,,}"
+          echo "name=ghcr.io/$repository:$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to GitHub Container Registry
+      - name: Verify container build on main
+        if: steps.plan.outputs.release != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          build-args: JAVA_VERSION=${{ env.JAVA_VERSION }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build release image from the verified JAR
+        if: steps.plan.outputs.release == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ runner.temp }}/backend-release/Dockerfile
+          target: release
+          load: true
+          push: false
+          tags: ${{ steps.image.outputs.name }}
+          build-args: JAVA_VERSION=${{ env.JAVA_VERSION }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.plan.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.plan.outputs.commit }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Check image contains the identical JAR
+        if: steps.plan.outputs.release == 'true'
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          container=$(docker create "$IMAGE")
+          trap 'docker rm "$container" >/dev/null' EXIT
+          docker cp "$container:/app/app.jar" "$RUNNER_TEMP/image.jar"
+          cmp "dist/med-due-backend-$VERSION.jar" "$RUNNER_TEMP/image.jar"
+
+      - name: Upload release files
+        if: steps.plan.outputs.release == 'true'
+        # The same verified files are required attachments on the GitHub Release.
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: med-due-backend-${{ steps.plan.outputs.version }}-${{ github.run_id }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload main build JAR
+        if: steps.plan.outputs.release != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: med-due-backend-jar
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Log in to existing GitHub Container Registry
+        if: steps.plan.outputs.release == 'true'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract image metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=ref,event=branch
-            type=sha,format=short
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      - name: Build and push Docker image
-        id: push
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          build-args: |
-            JAVA_VERSION=${{ vars.JAVA_VERSION }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Reserve version and publish without replacement
+        if: steps.plan.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          SOURCE_COMMIT: ${{ steps.plan.outputs.commit }}
+          MANUAL: ${{ steps.plan.outputs.manual }}
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/backend-release/release_preflight.py"
+          git fetch origin --tags
+          if [ "$MANUAL" = true ]; then
+            test "$(git rev-parse "refs/tags/v$VERSION^{commit}")" = "$SOURCE_COMMIT"
+          else
+            if git show-ref --verify --quiet "refs/tags/v$VERSION"; then
+              echo 'Version tag already exists' >&2
+              exit 1
+            fi
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git tag -a "v$VERSION" "$SOURCE_COMMIT" -m "Release $VERSION; run $GITHUB_RUN_ID"
+            git push origin "refs/tags/v$VERSION"
+          fi
+          gh release create "v$VERSION" --verify-tag --draft --title "Backend $VERSION" \
+            --notes "Version: $VERSION; Commit: $SOURCE_COMMIT; Build: $GITHUB_RUN_NUMBER; Pipeline: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh release upload "v$VERSION" dist/*
+          docker push "$IMAGE"
+          docker buildx imagetools inspect "$IMAGE"
+          gh release edit "v$VERSION" --draft=false
