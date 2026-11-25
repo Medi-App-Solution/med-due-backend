@@ -157,6 +157,17 @@ environment when the database is not on the container's localhost.
 ./mvnw verify -DskipUTs  # integration
 ```
 
+## Code style
+
+Formatting is checked with Spotless (palantir-java-format), code rules with
+Checkstyle. Run both before you push:
+
+```bash
+./mvnw spotless:apply checkstyle:check
+```
+
+The `lint.yml` workflow runs the same checks on pull requests, on `main` and
+weekly. Details: [`docs/code-guidelines.md`](docs/code-guidelines.md).
 
 ## CI/CD build pipeline
 
