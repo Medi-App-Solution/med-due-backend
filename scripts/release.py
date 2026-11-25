@@ -35,7 +35,7 @@ def plan(tags, project_version, branch, manual_tag=""):
         return manual_tag[1:]
     if branch.startswith("feature/") and branch != "feature/":
         return f"{major}.{minor + 1}.0"
-    if branch.startswith("fix/") and branch != "fix/":
+    if any(branch.startswith(prefix) and branch != prefix for prefix in ("fix/", "bugfix/")):
         return f"{major}.{minor}.{patch + 1}"
     return ""
 
@@ -51,6 +51,10 @@ def resolve():
         raise ValueError("Manual runs require a major release tag")
     if event != "workflow_dispatch" and manual:
         raise ValueError("A release tag is only allowed for manual runs")
+    if event not in ("push", "workflow_dispatch"):
+        raise ValueError("Only branch pushes and manual runs are supported")
+    if event == "push" and os.environ.get("GITHUB_REF_TYPE") != "branch":
+        raise ValueError("Tag pushes cannot create releases")
     tags = git("tag", "--list").splitlines()
     commit = git("rev-parse", "--verify", f"refs/tags/{manual}^{{commit}}") if manual and STABLE.fullmatch(manual) else os.environ["GITHUB_SHA"]
     if manual:

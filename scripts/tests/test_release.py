@@ -20,12 +20,14 @@ class VersionTests(unittest.TestCase):
                 'build-900', 'v2.0.0+build.3', 'v01.20.0', '1.99.0']
         self.assertEqual('1.11.0', release.plan(tags, '0.0.1-SNAPSHOT', 'feature/a/b'))
         self.assertEqual('1.10.3', release.plan(tags, '0.0.1-SNAPSHOT', 'fix/fix'))
+        self.assertEqual('1.10.3', release.plan(tags, '0.0.1-SNAPSHOT', 'bugfix/a/b'))
 
     def test_fallback_and_main(self):
         self.assertEqual('0.1.0', release.plan([], '0.0.1-SNAPSHOT', 'feature/a'))
         self.assertEqual('1.3.3', release.plan(['old-build'], '1.3.2', 'fix/a'))
         self.assertEqual('', release.plan(['v1.3.2'], '0.0.1', 'main'))
         self.assertEqual('', release.plan([], '1.0.0', 'feature/'))
+        self.assertEqual('', release.plan([], '1.0.0', 'bugfix/'))
 
     def test_manual_excludes_itself_and_uses_numeric_maximum(self):
         self.assertEqual('2.0.0', release.plan(['v1.3.2', 'v2.0.0'], '0.0.1', 'main', 'v2.0.0'))
@@ -48,6 +50,36 @@ class FilesTests(unittest.TestCase):
         os.chdir(self.temp.name)
         self.addCleanup(self.temp.cleanup)
         self.addCleanup(os.chdir, self.previous)
+
+    def test_resolve_rejects_tag_pushes_and_unexpected_events(self):
+        for event, ref_type in [('push', 'tag'), ('pull_request', 'branch')]:
+            with self.subTest(event=event), patch.dict(os.environ, {
+                'GITHUB_EVENT_NAME': event, 'GITHUB_REF_TYPE': ref_type,
+                'RELEASE_TAG': '',
+            }), self.assertRaises(ValueError):
+                release.resolve()
+
+    @patch.object(release, 'git', return_value='v1.3.2')
+    @patch.object(release, 'project_version', return_value='0.0.1-SNAPSHOT')
+    def test_resolve_branch_outputs(self, project_version, git):
+        for branch, version, is_release in [
+            ('feature/a', '1.4.0', 'true'),
+            ('fix/a', '1.3.3', 'true'),
+            ('bugfix/a', '1.3.3', 'true'),
+            ('main', '0.0.1-SNAPSHOT', 'false'),
+        ]:
+            with self.subTest(branch=branch), patch.dict(os.environ, {
+                'GITHUB_EVENT_NAME': 'push', 'GITHUB_REF_TYPE': 'branch',
+                'GITHUB_REF_NAME': branch, 'GITHUB_SHA': 'abc123',
+                'GITHUB_OUTPUT': 'output', 'GITHUB_RUN_ATTEMPT': '1',
+                'RELEASE_TAG': '',
+            }):
+                Path('output').write_text('')
+                release.resolve()
+                self.assertEqual(
+                    f'version={version}\ncommit=abc123\nrelease={is_release}\nmanual=false\n',
+                    Path('output').read_text(),
+                )
 
     def test_changes_project_version_without_changing_parent(self):
         Path('pom.xml').write_text('<project xmlns="http://maven.apache.org/POM/4.0.0"><parent><version>4.1.1</version></parent><version>0.0.1-SNAPSHOT</version></project>')

@@ -15,7 +15,7 @@ keinen Container-Build.
 
 ## Main (`.github/workflows/main.yml`)
 
-Startet bei Pushes auf `main`, `feature/**` und `fix/**`. Ein manueller Start
+Startet bei Pushes auf `main`, `feature/**`, `fix/**` und `bugfix/**`. Ein manueller Start
 benötigt einen vorhandenen Major-Tag in `release_tag`. Ein Tag-Push allein
 startet den Workflow nicht.
 
@@ -30,8 +30,9 @@ Erst nach erfolgreichen Tests und Builds werden die Dateipakete für 14 Tage
 in Actions abgelegt. Feature-/fix-Pushes und gültige manuelle Major-Läufe
 veröffentlichen danach in GitHub Releases und der bestehenden GHCR-Registry.
 `main` führt die Prüfungen und Builds aus, erstellt aber keinen Release und
-pusht kein Image. Fehler blockieren alle nachfolgenden Schritte; Testberichte
-werden bei Fehlern soweit vorhanden trotzdem hochgeladen.
+pusht kein Image. Fehlgeschlagene Tests blockieren den Build. Die Maven-Ausgabe
+bleibt im Job-Log sichtbar, auch wenn der Upload der Testberichte fehlschlägt.
+Bei Releases ist die zusätzliche Actions-Kopie des Dateipakets optional.
 
 Der Main-Workflow verlangt einen erreichbaren Docker-Daemon, damit die
 Testcontainers-Datenbanktests nicht wegen fehlendem Docker übersprungen werden.

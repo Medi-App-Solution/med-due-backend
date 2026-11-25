@@ -156,7 +156,7 @@ docker run --rm -p 8080:8080 --env-file .env med-due-backend:local
   and integration tests in parallel for pull requests to `main`.
 - `main.yml`: resolves the version and commit before building, runs tests,
   packages and verifies the JAR, then builds the container. Pushes to
-  `feature/**` create a minor release; pushes to `fix/**` create a patch
+  `feature/**` create a minor release; pushes to `fix/**` or `bugfix/**` create a patch
   release. A manual run with an existing `vMAJOR.0.0` tag creates the next
   major release from that exact tagged commit. Tag pushes alone do not run it.
 - Pushes to `main` run checks and builds, without publishing another release

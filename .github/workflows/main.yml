@@ -2,11 +2,11 @@ name: Main
 
 on:
   push:
-    branches: [main, 'feature/**', 'fix/**']
+    branches: [main, 'feature/**', 'fix/**', 'bugfix/**']
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Bereits gepushter Major-Tag, z. B. v2.0.0'
+        description: 'Existing tag for the next major release, for example v2.0.0'
         required: true
         type: string
 
@@ -81,6 +81,7 @@ jobs:
 
       - name: Upload test reports on failure
         if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: test-reports-${{ github.run_id }}
@@ -153,6 +154,8 @@ jobs:
 
       - name: Upload release files
         if: steps.plan.outputs.release == 'true'
+        # The same verified files are required attachments on the GitHub Release.
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: med-due-backend-${{ steps.plan.outputs.version }}-${{ github.run_id }}

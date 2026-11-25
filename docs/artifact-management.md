@@ -39,7 +39,7 @@ Versionsformate führen ohne gültige Tags zu einem Fehler.
 | Auslöser | Verhalten bei Basis `1.3.2` |
 | --- | --- |
 | Push auf `feature/**` | Minor erhöhen, Patch auf 0: `1.4.0` |
-| Push auf `fix/**` | Patch erhöhen: `1.3.3` |
+| Push auf `fix/**` oder `bugfix/**` | Patch erhöhen: `1.3.3` |
 | Manueller Start mit bestehendem `v2.0.0` | Nur nächste Major-Version erlaubt; Minor und Patch müssen 0 sein |
 | Push auf `main` | Tests, JAR- und Container-Build; kein Tag, Registry-Push oder GitHub Release |
 | Tag-Push | Startet diesen Workflow nicht |
@@ -143,8 +143,9 @@ Repository beziehungsweise Package eingerichtet werden.
 ## Fehler und Wiederholungen
 
 Tests und Builds müssen erfolgreich sein, bevor Release-Dateien in Actions
-abgelegt oder ein Release veröffentlicht werden. Ein Upload- oder
-Veröffentlichungsfehler lässt den Lauf fehlschlagen. Bereits abgelegte
+abgelegt oder ein Release veröffentlicht werden. Bei Releases ist die zusätzliche
+Actions-Kopie optional. Die Release-Anhänge und das GHCR-Image sind verpflichtend.
+Auf `main` bleibt der Upload des Actions-Dateipakets verpflichtend. Bereits abgelegte
 Actions-Dateien können trotzdem für die Fehlersuche verfügbar sein.
 
 Git-Tags, GitHub Releases und GHCR können nicht gemeinsam atomar veröffentlicht
