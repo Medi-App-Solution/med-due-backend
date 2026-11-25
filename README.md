@@ -78,6 +78,9 @@ Database roles, local Docker usage and the migration workflow are documented in
 
 ## Local setup
 
+See [`docs/Dev-Setup.md`](docs/Dev-Setup.md) for the complete, reproducible
+setup guide from a fresh clone to a running application.
+
 ### Prerequisites
 
 - JDK 25
