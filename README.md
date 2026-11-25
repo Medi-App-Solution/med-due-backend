@@ -78,6 +78,9 @@ Database roles, local Docker usage and the migration workflow are documented in
 
 ## Local setup
 
+See [`docs/Dev-Setup.md`](docs/Dev-Setup.md) for the complete, reproducible
+setup guide from a fresh clone to a running application.
+
 ### Prerequisites
 
 - JDK 25
@@ -142,6 +145,9 @@ docker build -t med-due-backend:local .
 docker run --rm -p 8080:8080 --env-file .env med-due-backend:local
 ```
 
+The container needs a reachable PostgreSQL instance; adjust `DB_HOST` in the
+environment when the database is not on the container's localhost.
+
 ## Tests
 
 ```bash
@@ -149,6 +155,18 @@ docker run --rm -p 8080:8080 --env-file .env med-due-backend:local
 ./mvnw verify -DskipITs  # unit
 ./mvnw verify -DskipUTs  # integration
 ```
+
+## Code style
+
+Formatting is checked with Spotless (palantir-java-format), code rules with
+Checkstyle. Run both before you push:
+
+```bash
+./mvnw spotless:apply checkstyle:check
+```
+
+The `lint.yml` workflow runs the same checks on pull requests, on `main` and
+weekly. Details: [`docs/code-guidelines.md`](docs/code-guidelines.md).
 
 ## CI/CD build pipeline
 
@@ -163,6 +181,8 @@ docker run --rm -p 8080:8080 --env-file .env med-due-backend:local
   or pushing an image. File artifacts remain available in Actions for 14 days.
 - Releases use the same version for the embedded application version, JAR,
   GitHub Release and image at `ghcr.io/medi-app-solution/med-due-backend`.
+
+Repository variables `JAVA_VERSION` and `JAVA_DISTRIBUTION` set the JDK.
 
 Documentation (German):
 

@@ -93,7 +93,7 @@ class FilesTests(unittest.TestCase):
     def make_jar(self, embedded='1.4.0'):
         Path('target').mkdir(exist_ok=True)
         with zipfile.ZipFile('target/med-due-backend-1.4.0.jar', 'w') as jar:
-            jar.writestr('BOOT-INF/classes/META-INF/build-info.properties', f'build.version={embedded}\n')
+            jar.writestr('META-INF/build-info.properties', f'build.version={embedded}\n')
             jar.writestr('META-INF/maven/com.medapp/med-due-backend/pom.properties', f'version={embedded}\n')
             jar.writestr('BOOT-INF/classes/application.yml', f'app:\n  version: {embedded}\n')
 
@@ -191,4 +191,3 @@ class PreflightTests(unittest.TestCase):
             release_preflight.check('1.0.0')
         request.side_effect = [None, b'{"token":"test"}', None]
         release_preflight.check('1.0.0')
-

@@ -94,7 +94,7 @@ def bundle(version, commit):
     with zipfile.ZipFile(jars[0]) as jar:
         if jar.testzip() is not None:
             raise ValueError("Corrupted JAR")
-        info = jar.read("BOOT-INF/classes/META-INF/build-info.properties").decode()
+        info = jar.read("META-INF/build-info.properties").decode()
         pom = jar.read("META-INF/maven/com.medapp/med-due-backend/pom.properties").decode()
         app = jar.read("BOOT-INF/classes/application.yml").decode()
         if f"build.version={version}" not in info.splitlines() or f"version={version}" not in pom.splitlines() or f"  version: {version}" not in app.splitlines():

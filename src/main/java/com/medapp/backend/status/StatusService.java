@@ -9,8 +9,8 @@ public class StatusService {
     private final String appName;
     private final String appVersion;
 
-    public StatusService(@Value("${spring.application.name}") String appName,
-                         @Value("${app.version}") String appVersion) {
+    public StatusService(
+            @Value("${spring.application.name}") String appName, @Value("${app.version}") String appVersion) {
         this.appName = appName;
         this.appVersion = appVersion;
     }
