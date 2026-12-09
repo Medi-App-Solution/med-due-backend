@@ -94,6 +94,8 @@ cp .env.example .env
 docker compose up -d
 ```
 
+`./scripts/setup-env.sh` creates the same file with generated passwords.
+
 ### Run locally
 
 Start the application from the project root:
@@ -155,6 +157,26 @@ environment when the database is not on the container's localhost.
 ./mvnw verify -DskipITs  # unit
 ./mvnw verify -DskipUTs  # integration
 ```
+
+## Automation
+
+`Makefile` wraps the recurring local tasks:
+
+```bash
+make help        # list targets
+make env         # create .env with generated passwords
+make lint        # Spotless and Checkstyle
+make test        # unit and integration tests
+make build       # runnable JAR
+make docker-build
+make ci          # local equivalent of the CI pipeline
+```
+
+`scripts/setup-env.sh` creates `.env` from `.env.example` and refuses empty or
+placeholder values. The runtime variables are documented in
+[`docs/database-setup.md`](docs/database-setup.md); targets, build variables and
+the release trigger are documented in
+[`docs/automation.md`](docs/automation.md).
 
 ## Code style
 
