@@ -1,7 +1,7 @@
 # Verwalten und versionieren von Artefakten – Backend
 
-Diese Dokumentation beschreibt die Konfiguration im Repository. Sie ist kein
-Nachweis für einen bereits erfolgreichen Release-Lauf.
+Diese Dokumentation beschreibt die Konfiguration im Repository und die
+Auslieferungsprüfung für den veröffentlichten Release `v0.2.0`.
 
 ## Artefakte und Ablage
 
@@ -193,8 +193,140 @@ Geeignete Nachweise für das Kriterium sind die Workflow-Datei, Release-Skripte
 und deren Tests sowie nach einem tatsächlichen Lauf: erfolgreicher Test-/Build-
 Log, Actions-Dateipaket, Release-Seite, GHCR-Version mit Digest und eine
 Prüfsummenprüfung. Ein Screenshot allein belegt die Versionslogik weniger gut
-als die Kombination aus Konfiguration, Tests und gebautem Artefakt. Diese
-Dokumentation behauptet keinen bereits durchgeführten Lauf.
+als die Kombination aus Konfiguration, Tests und gebautem Artefakt.
+
+## 5.4 Paketieren und Auslieferungsprozess
+
+Der Smoke-Test zieht das veröffentlichte Image aus GHCR und startet es
+mit einer frischen PostgreSQL-Datenbank. Der Digest fixiert den Image-Inhalt
+für Wiederholungen. Die Links zum Release, Paket und Build stehen im
+Testprotokoll unten.
+
+### Image und Datenbank vorbereiten
+
+Voraussetzungen sind ein laufender Docker-Daemon, Docker Compose, `curl`,
+`jq` und Lesezugriff auf das private GHCR-Paket. Für GHCR mit einem GitHub-Konto
+mit Paketzugriff und einem Classic-PAT mit `read:packages` anmelden.
+Den Token bei der Passwortabfrage eingeben.
+
+```bash
+docker login ghcr.io --username '<github-benutzer>'
+```
+
+Die folgenden Befehle im Repository-Stamm in derselben Bash-Sitzung ohne
+exportierte `DB_*`- oder `SPRING_FLYWAY_*`-Variablen ausführen. Die Host-Ports
+`15432` und `18080` müssen frei sein.
+
+```bash
+version=0.2.0
+digest=sha256:457aa723cb7da897add05171a413082f3b38df5d4ecba4d7aedb05fc98f75064
+image="ghcr.io/medi-app-solution/med-due-backend@$digest"
+docker pull --platform linux/amd64 "$image"
+```
+
+Die Testkonfiguration basiert auf [`.env.example`](../.env.example).
+In der temporären Datei beide Passwort-Platzhalter durch Testpasswörter
+ersetzen und `DB_PORT` für den Host auf `15432` setzen.
+
+```bash
+project="med-due-smoke-$(date +%s)-$$"
+smoke_dir=$(mktemp -d)
+env_file="$smoke_dir/smoke.env"
+cp .env.example "$env_file"
+${EDITOR:-vi} "$env_file"
+```
+
+```dotenv
+DB_HOST=localhost
+DB_PORT=15432
+DB_NAME=med_due
+DB_USER=med_due_app
+DB_PASSWORD=<app-testpasswort>
+SPRING_FLYWAY_USER=med_due_owner
+SPRING_FLYWAY_PASSWORD=<flyway-testpasswort>
+```
+
+Das separate Compose-Projekt erhält ein frisches Volume. Das Init-Skript
+richtet beim ersten Start die App-Rolle und ihre Rechte ein. Flyway führt
+die Schema-Migrationen beim Backend-Start als `med_due_owner` aus.
+`DB_URL` darf in der Testdatei nicht gesetzt sein. Datasource und Flyway
+bilden die JDBC-Adresse so aus Host, Port und Datenbankname.
+
+```bash
+docker compose --env-file "$env_file" -p "$project" \
+  up -d --build --wait --wait-timeout 120 postgres
+
+docker compose --env-file "$env_file" -p "$project" exec -T postgres sh -ec '
+  PGPASSWORD="$DB_PASSWORD" psql -h postgres -p 5432 -U "$DB_USER" -d "$POSTGRES_DB" -c "SELECT 1;"
+  PGPASSWORD="$POSTGRES_PASSWORD" psql -h postgres -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1;"
+'
+```
+
+Der Backend-Container tritt dem Compose-Netz `${project}_default` bei. Darin
+löst Docker `postgres` zum gleichnamigen Compose-Dienst auf, der auf Port
+`5432` lauscht. `15432` ist der veröffentlichte Port auf dem Host. Deshalb
+überschreibt der Startbefehl `DB_HOST` und `DB_PORT` aus der Testdatei.
+
+```bash
+container="${project}-backend"
+docker run -d --name "$container" --platform linux/amd64 \
+  --network "${project}_default" --env-file "$env_file" \
+  -e DB_HOST=postgres -e DB_PORT=5432 \
+  -p 127.0.0.1:18080:8080 "$image"
+```
+
+### HTTP-Prüfungen
+
+[`application.yml`](../src/main/resources/application.yml) stellt Actuator
+Health auf dem Anwendungsport `8080` bereit. Erwartet wird HTTP 200 mit
+`status: UP`. Der [StatusController](../src/main/java/com/medapp/backend/status/StatusController.java)
+liefert unter `/api/v1/info` HTTP 200. Der
+[StatusService](../src/main/java/com/medapp/backend/status/StatusService.java)
+liefert dabei `name: med-due-backend`, `version: 0.2.0` und `status: UP`.
+Der Workflow setzt `app.version` vor dem Paketieren auf die Release-Version.
+
+```bash
+base_url=http://127.0.0.1:18080
+health_code=$(curl -fsS --retry 20 --retry-all-errors --retry-max-time 60 \
+  --max-time 5 -o "$smoke_dir/health.json" -w '%{http_code}' "$base_url/actuator/health") &&
+  test "$health_code" = 200 &&
+  jq -e '.status == "UP"' "$smoke_dir/health.json"
+
+info_code=$(curl -fsS --max-time 5 \
+  -o "$smoke_dir/info.json" -w '%{http_code}' "$base_url/api/v1/info") &&
+  test "$info_code" = 200 &&
+  jq -e --arg version "$version" \
+    '.name == "med-due-backend" and .version == $version and .status == "UP"' \
+    "$smoke_dir/info.json"
+```
+
+Beide Prüfketten müssen mit Exit-Code `0` enden. Bei einem Startfehler
+helfen `docker logs "$container"` und
+`docker compose --env-file "$env_file" -p "$project" logs postgres`.
+
+### Testprotokoll
+
+| Feld | Nachweis |
+| --- | --- |
+| Release-Version | [`v0.2.0`](https://github.com/Medi-App-Solution/med-due-backend/releases/tag/v0.2.0) |
+| GHCR-Tag und Image-Digest | [`0.2.0`](https://github.com/Medi-App-Solution/med-due-backend/pkgs/container/med-due-backend/1729035822?tag=0.2.0), `sha256:457aa723cb7da897add05171a413082f3b38df5d4ecba4d7aedb05fc98f75064` |
+| Veröffentlichung | [Actions-Lauf 48256666629](https://github.com/Medi-App-Solution/med-due-backend/actions/runs/48256666629), erfolgreich |
+| Testdatum | Offen |
+| `GET /actuator/health` | Offen. Erwartet: HTTP 200 und `status: UP`. |
+| `GET /api/v1/info` | Offen. Erwartet: HTTP 200 und die oben beschriebenen JSON-Felder. |
+
+Der Pull scheiterte am lokalen Docker-Credential-Helper. Auch der Zugriff auf
+den Docker-Daemon war in der Ausführungsumgebung gesperrt. Für den Testnachweis
+das tatsächliche Datum, die HTTP-Statuscodes und die geprüften JSON-Felder im
+Protokoll festhalten und es beim Release-PR oder Issue verlinken.
+Nach der Prüfung den Testcontainer und das separate Compose-Projekt abbauen.
+`--volumes` entfernt dabei die eigens für diesen Lauf angelegte Testdatenbank.
+
+```bash
+docker rm -f "$container"
+docker compose --env-file "$env_file" -p "$project" down --volumes
+rm -f "$env_file"
+```
 
 ## Weitere Dokumentation
 
