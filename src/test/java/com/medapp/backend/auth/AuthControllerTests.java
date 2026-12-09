@@ -1,12 +1,14 @@
 package com.medapp.backend.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.medapp.backend.auth.GoogleIdTokenVerifier.GoogleIdentity;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -26,6 +28,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -42,6 +45,9 @@ class AuthControllerTests {
 
     @Autowired
     private JwtEncoder jwtEncoder;
+
+    @MockitoBean
+    private GoogleIdTokenVerifier googleVerifier;
 
     @BeforeEach
     void cleanUp() {
@@ -171,6 +177,50 @@ class AuthControllerTests {
     }
 
     @Test
+    void googleSignInCreatesOneAccountAndReturnsAUsableToken() throws Exception {
+        when(googleVerifier.verify("first-token")).thenReturn(new GoogleIdentity("123", "user@example.com"));
+        when(googleVerifier.verify("next-token")).thenReturn(new GoogleIdentity("123", "changed@example.com"));
+
+        google("first-token").andExpect(status().isOk());
+        User user = userRepository.findByGoogleSubject("123").orElseThrow();
+        assertThat(user.getPasswort()).isNull();
+
+        String response = google("next-token")
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String token = JsonPath.read(response, "$.accessToken");
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(user.getId()))
+                .andExpect(jsonPath("$.email").value("user@example.com"));
+        assertThat(userRepository.count()).isEqualTo(1);
+        login("user@example.com", "secret-password").andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void googleSignInDoesNotLinkExistingPasswordAccountByEmail() throws Exception {
+        register("existing@example.com", "secret-password").andExpect(status().isCreated());
+        when(googleVerifier.verify("google-token")).thenReturn(new GoogleIdentity("123", "existing@example.com"));
+
+        google("google-token").andExpect(status().isConflict());
+
+        assertThat(userRepository.findByGoogleSubject("123")).isEmpty();
+        login("existing@example.com", "secret-password").andExpect(status().isOk());
+    }
+
+    @Test
+    void googleSignInRejectsInvalidToken() throws Exception {
+        when(googleVerifier.verify("invalid-token"))
+                .thenThrow(new InvalidCredentialsException("Invalid Google ID token"));
+
+        google("invalid-token").andExpect(status().isUnauthorized());
+        google("").andExpect(status().isBadRequest());
+        assertThat(userRepository.count()).isZero();
+    }
+
+    @Test
     void protectedEndpointRequiresToken() throws Exception {
         mockMvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
     }
@@ -196,6 +246,14 @@ class AuthControllerTests {
     private ResultActions login(String email, String password) throws Exception {
         return mockMvc.perform(
                 post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(credentials(email, password)));
+    }
+
+    private ResultActions google(String idToken) throws Exception {
+        return mockMvc.perform(post("/api/auth/google")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"idToken": "%s"}
+                        """.formatted(idToken)));
     }
 
     private static String credentials(String email, String password) {

@@ -29,6 +29,7 @@ erDiagram
         bigint id PK
         varchar email UK
         varchar password_hash
+        varchar google_subject UK
         timestamptz created_at
         timestamptz updated_at
     }
@@ -84,13 +85,16 @@ the login identifier and is unique regardless of letter case.
 | --- | --- | --- | --- |
 | `id` | `BIGINT` | primary key, identity | Surrogate user ID. |
 | `email` | `VARCHAR(254)` | not null, non-blank | Login identifier. Unique through a case-insensitive index. |
-| `password_hash` | `VARCHAR(255)` | not null, non-blank | BCrypt/Argon2-compatible password hash. Plaintext passwords are never stored. |
+| `password_hash` | `VARCHAR(255)` | non-blank when present | BCrypt password hash for email and password sign-in. |
+| `google_subject` | `VARCHAR(255)` | unique, non-blank when present | Google account identifier (`sub`). |
 | `created_at` | `TIMESTAMPTZ` | not null, default `now()` | Creation timestamp. |
 | `updated_at` | `TIMESTAMPTZ` | not null, default `now()` | Last update timestamp, maintained by trigger. |
 
 Indexes:
 
 - `users_email_lower_unique_idx` — unique on `lower(email)`.
+
+Each account must have a password hash or a Google account identifier.
 
 ### `medications`
 

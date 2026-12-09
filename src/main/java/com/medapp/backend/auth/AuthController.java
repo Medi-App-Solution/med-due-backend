@@ -17,9 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 class AuthController {
 
     private final AuthService authService;
+    private final GoogleAuthService googleAuthService;
 
-    AuthController(AuthService authService) {
+    AuthController(AuthService authService, GoogleAuthService googleAuthService) {
         this.authService = authService;
+        this.googleAuthService = googleAuthService;
     }
 
     @PostMapping("/register")
@@ -31,6 +33,11 @@ class AuthController {
     @PostMapping("/login")
     AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/google")
+    AuthResponse google(@Valid @RequestBody GoogleLoginRequest request) {
+        return googleAuthService.login(request.idToken());
     }
 
     @GetMapping("/me")

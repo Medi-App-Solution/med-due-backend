@@ -25,7 +25,7 @@ class AuthService {
 
     @Transactional
     AuthResponse register(RegisterRequest request) {
-        String email = normalize(request.email());
+        String email = normalizeEmail(request.email());
         if (userRepository.existsByEmail(email)) {
             throw new EmailAlreadyRegisteredException();
         }
@@ -41,7 +41,8 @@ class AuthService {
 
     @Transactional(readOnly = true)
     AuthResponse login(LoginRequest request) {
-        Optional<User> user = userRepository.findByEmail(normalize(request.email()));
+        Optional<User> user = userRepository.findByEmail(normalizeEmail(request.email()))
+                .filter(account -> account.getPasswort() != null);
         // Always run a hash comparison so response times do not reveal whether an email exists.
         String hash = user.map(User::getPasswort).orElse(dummyHash);
         boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
@@ -51,7 +52,7 @@ class AuthService {
         return jwtService.issueToken(user.get());
     }
 
-    private static String normalize(String email) {
+    static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 }

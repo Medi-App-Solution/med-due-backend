@@ -6,13 +6,11 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
 @NoArgsConstructor
-@AllArgsConstructor
 @Getter
 @Table(name = "users")
 public class User {
@@ -24,6 +22,21 @@ public class User {
     @Column(nullable = false, unique = true, length = 254)
     private String email;
 
-    @Column(name = "password_hash", nullable = false)
+    @Column(name = "password_hash")
     private String passwort;
+
+    @Column(name = "google_subject", unique = true)
+    private String googleSubject;
+
+    public User(Long id, String email, String passwort) {
+        this.id = id;
+        this.email = email;
+        this.passwort = passwort;
+    }
+
+    static User fromGoogle(String email, String subject) {
+        User user = new User(null, email, null);
+        user.googleSubject = subject;
+        return user;
+    }
 }

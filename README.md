@@ -67,7 +67,7 @@ migration in
 
 | Table | Purpose |
 | --- | --- |
-| `users` | User accounts identified by email and secured with password hashes. |
+| `users` | User accounts with a password hash or a Google account ID. |
 | `medications` | Shared medication catalog with an optional unique GTIN. |
 | `medication_user` | A user's medication entry with its disposal date and comments. |
 | `notifications` | Scheduled disposal-date reminders for a user's medication entry. |
@@ -216,6 +216,7 @@ normalized to lowercase.
 | --- | --- | --- | --- |
 | `POST` | `/api/auth/register` | public | Creates a user (`{"email", "password"}`, password 8–72 characters and max. 72 bytes) and returns a token. `409` if the email exists. |
 | `POST` | `/api/auth/login` | public | Returns a token for valid credentials, otherwise `401`. |
+| `POST` | `/api/auth/google` | public | Exchanges a Google ID token (`{"idToken": "…"}`) for a MedDue token. Creates the account on first sign-in and returns `200`. Returns `401` for invalid tokens, `409` for an existing email on another account and `503` if Google sign-in is unavailable. |
 | `GET` | `/api/auth/me` | Bearer | Returns `id` and `email` of the authenticated user. |
 
 Token response:
@@ -225,6 +226,13 @@ Token response:
 ```
 
 Send the token as `Authorization: Bearer <jwt>`. The token subject (`sub`) is
-the user id. Apart from register/login, `/api/v1/info`, `/actuator/health` and
+the user id. Apart from the three public auth endpoints, `/api/v1/info`, `/actuator/health` and
 `/actuator/info`, all endpoints require a valid token. After loading
 `db/seed.sql`, the demo user `demo@med-due.local` / `demo-password` can log in.
+
+Set `GOOGLE_WEB_CLIENT_ID` to the OAuth Web Client ID that the Flutter app passes
+as `serverClientId`. The client sends `account.authentication.idToken` to
+`POST /api/auth/google` over HTTPS and uses the returned `accessToken` for
+`GET /api/auth/me` and other protected endpoints. The server identifies returning
+Google users by Google's `sub` claim. Existing accounts with the same email
+address require their original sign-in method.
