@@ -26,6 +26,8 @@ modules are still built and deployed as a single application.
 ├──────────────────────────────────────────────────────────────┤
 │  auth        registration, login and JWT security (/api/auth)│
 ├──────────────────────────────────────────────────────────────┤
+│  medication  user medication entries (/api/medications)      │
+├──────────────────────────────────────────────────────────────┤
 │  shared      cross-cutting infrastructure (OPEN module)      │
 │              e.g. global exception handling                  │
 └──────────────────────────────────────────────────────────────┘
@@ -217,6 +219,7 @@ normalized to lowercase.
 | `POST` | `/api/auth/register` | public | Creates a user (`{"email", "password"}`, password 8–72 characters and max. 72 bytes) and returns a token. `409` if the email exists. |
 | `POST` | `/api/auth/login` | public | Returns a token for valid credentials, otherwise `401`. |
 | `GET` | `/api/auth/me` | Bearer | Returns `id` and `email` of the authenticated user. |
+| `POST` | `/api/medications` | Bearer | Creates a medication entry for the authenticated user from `{"name", "disposalDate", "comments?"}`. Name is required (max. 255 characters), disposal date is required, and comments are optional. Returns the created entry with `201`. |
 
 Token response:
 
