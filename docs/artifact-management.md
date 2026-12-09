@@ -110,6 +110,30 @@ Workflow-Branch liefert die Ablaufdefinition; gebaut wird der Commit von
 `v2.0.0`, auch wenn `main` inzwischen weitergelaufen ist. Der Tag wird direkt
 vor der Veröffentlichung nochmals gegen den geplanten Commit geprüft.
 
+## Auslieferung nach Railway (vorgesehener Ablauf)
+
+GitHub Actions veröffentlicht das geprüfte Backend-Image in der GitHub Container
+Registry. Nach der Freigabe übernimmt der Railway-Dienst `med-due-backend` im
+Projekt `miraculous-comfort` genau dieses Image. Der Dienst ist angelegt. Die
+Image-Übernahme und ein erfolgreicher Release-Deploy stehen noch aus.
+
+1. Das freigegebene GitHub Release öffnen und die Image-Referenz aus
+   `release-metadata.json` sowie den Digest aus dem Actions-Log übernehmen.
+2. In Railway unter **Settings → Source** das GHCR-Image für diese Version
+   hinterlegen. Bei einem privaten Image braucht Railway Registry-Lesezugriff
+   und einen dafür geeigneten Tarif. PostgreSQL, `JWT_SECRET` und
+   `GOOGLE_WEB_CLIENT_ID` werden über die Servicevariablen konfiguriert.
+3. Das Deployment anwenden. Über den geschützten Testerzugang prüfen, ob
+   `/actuator/health` den Status `UP` meldet und `version` unter `/api/v1/info`
+   der freigegebenen Version entspricht. GitHub Release, Image-Digest und
+   Railway-Deployment als Nachweis festhalten.
+
+Der Ablauf ist als manuelle Freigabe beschrieben. Der GitHub-Workflow
+veröffentlicht das Artefakt. Der anschliessende Railway-Deploy verwendet das
+bereits gebaute Image und kann unabhängig geprüft werden.
+
+[Railway-Dokumentation zu privaten Container-Registries](https://docs.railway.com/builds/private-registries)
+
 ## Rechte und Schutz vor Überschreiben
 
 Der Main-Job erhält über `GITHUB_TOKEN` `contents: write` für Tags und Releases
