@@ -46,8 +46,12 @@ cd med-due-backend
 cp .env.example .env
 ```
 
+Alternativ erzeugt `./scripts/setup-env.sh` die Datei mit zufälligen Passwörtern
+und einem JWT-Secret und prüft alle Pflichtwerte. `./scripts/setup-env.sh check`
+prüft eine vorhandene Datei, ohne sie zu ändern.
+
 `.env` ist per `.gitignore` ausgeschlossen und darf niemals committet werden.
-Die beiden Passwörter müssen ersetzt werden:
+Die Passwörter und das JWT-Secret müssen ersetzt werden:
 
 ```dotenv
 DB_HOST=localhost
@@ -57,6 +61,8 @@ DB_USER=med_due_app
 DB_PASSWORD=<runtime-passwort>
 SPRING_FLYWAY_USER=med_due_owner
 SPRING_FLYWAY_PASSWORD=<migration-passwort>
+JWT_SECRET=<zufallswert>
+JWT_EXPIRATION=1h
 ```
 
 Passwörter lassen sich lokal erzeugen:

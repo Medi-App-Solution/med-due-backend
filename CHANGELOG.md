@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Local automation via `Makefile` for lint, formatting, build, unit and
+  integration tests, database lifecycle, application start and container build.
+- `scripts/setup-env.sh` creates `.env` with generated database passwords and
+  a JWT secret, and validates required runtime values without overwriting an
+  existing file.
+- `docs/automation.md` documents the targets, runtime variables, build
+  variables and the release trigger.
 - Integration test setup with Maven failsafe (`*IT` classes, `-DskipUTs` /
   `-DskipITs` to run one kind only), a `StatusServiceTests` unit test and a
   `StatusControllerIT` integration test.
