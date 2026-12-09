@@ -8,14 +8,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
-
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
-
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -101,8 +98,11 @@ class AuthControllerTests {
         SecretKey otherKey = new SecretKeySpec(
                 "another-secret-that-is-at-least-32-bytes".getBytes(StandardCharsets.UTF_8), "HmacSHA256");
         Instant now = Instant.now();
-        String token = sign(new NimbusJwtEncoder(new ImmutableSecret<>(otherKey)), "med-due-backend",
-                now, now.plus(Duration.ofHours(1)));
+        String token = sign(
+                new NimbusJwtEncoder(new ImmutableSecret<>(otherKey)),
+                "med-due-backend",
+                now,
+                now.plus(Duration.ofHours(1)));
 
         mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
@@ -125,7 +125,8 @@ class AuthControllerTests {
                 .subject("1")
                 .claim(JwtService.EMAIL_CLAIM, "mallory@example.com")
                 .build();
-        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+        return encoder.encode(JwtEncoderParameters.from(
+                        JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
     }
 
@@ -135,7 +136,9 @@ class AuthControllerTests {
 
         String response = login("Carol@example.com", "secret-password")
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         String token = JsonPath.read(response, "$.accessToken");
 
         mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
@@ -156,8 +159,8 @@ class AuthControllerTests {
     @Test
     void loginAcceptsUnprefixedBcryptHashFromSeedData() throws Exception {
         // Same hash as db/seed.sql for "demo-password"
-        userRepository.save(new User(null, "demo@med-due.local",
-                "$2y$12$LgTwhmfbM1Poj5VqYXVWQeAc1L0H6Lxh0hZMe2riOr8J3mYP.rDce"));
+        userRepository.save(
+                new User(null, "demo@med-due.local", "$2y$12$LgTwhmfbM1Poj5VqYXVWQeAc1L0H6Lxh0hZMe2riOr8J3mYP.rDce"));
 
         login("demo@med-due.local", "demo-password").andExpect(status().isOk());
     }
@@ -191,9 +194,8 @@ class AuthControllerTests {
     }
 
     private ResultActions login(String email, String password) throws Exception {
-        return mockMvc.perform(post("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(credentials(email, password)));
+        return mockMvc.perform(
+                post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(credentials(email, password)));
     }
 
     private static String credentials(String email, String password) {

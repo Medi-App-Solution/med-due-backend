@@ -1,7 +1,7 @@
 package com.medapp.backend.auth;
 
 import jakarta.validation.Valid;
-
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -11,8 +11,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Objects;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -37,6 +35,7 @@ class AuthController {
 
     @GetMapping("/me")
     CurrentUserResponse me(@AuthenticationPrincipal Jwt jwt) {
-        return new CurrentUserResponse(Long.valueOf(Objects.requireNonNull(jwt.getSubject())), jwt.getClaimAsString(JwtService.EMAIL_CLAIM));
+        return new CurrentUserResponse(
+                Long.valueOf(Objects.requireNonNull(jwt.getSubject())), jwt.getClaimAsString(JwtService.EMAIL_CLAIM));
     }
 }

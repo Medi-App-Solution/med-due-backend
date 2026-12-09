@@ -1,4 +1,3 @@
 package com.medapp.backend.auth;
 
-record CurrentUserResponse(Long id, String email) {
-}
+record CurrentUserResponse(Long id, String email) {}

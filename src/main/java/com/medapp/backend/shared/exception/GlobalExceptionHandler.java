@@ -2,7 +2,6 @@ package com.medapp.backend.shared.exception;
 
 import java.time.Instant;
 import java.util.stream.Collectors;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -28,10 +27,7 @@ public class GlobalExceptionHandler {
                 .sorted()
                 .collect(Collectors.joining(", "));
         ErrorResponse body = new ErrorResponse(
-                Instant.now(),
-                HttpStatus.BAD_REQUEST.value(),
-                HttpStatus.BAD_REQUEST.getReasonPhrase(),
-                message);
+                Instant.now(), HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), message);
         return ResponseEntity.badRequest().body(body);
     }
 }

@@ -1,7 +1,6 @@
 package com.medapp.backend.auth;
 
 import java.time.Instant;
-
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -32,7 +31,8 @@ class JwtService {
                 .claim(EMAIL_CLAIM, user.getEmail())
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
-        String token = jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        String token =
+                jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
         return new AuthResponse(token, "Bearer", properties.expiration().toSeconds());
     }
 }

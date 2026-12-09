@@ -2,7 +2,6 @@ package com.medapp.backend.auth;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "app.security.jwt")
