@@ -5,8 +5,7 @@ anforderungsorientierte Entwicklung im Team an.»
 
 Hier ist beschrieben, wie Anforderungen, Änderungen und Artefakte verbunden
 werden sollen. Der Ablauf ist eine Teamvereinbarung. Die tatsächlich durch
-Workflows erzwungenen Teile sind unten gesondert aufgeführt. Es werden keine
-bereits erfolgten Reviews oder eingerichteten Branch-Schutzregeln behauptet.
+Workflows ausgeführten Prüfungen und die belegten PR-Läufe sind unten aufgeführt.
 
 ## Von der Anforderung zum Artefakt
 
@@ -44,6 +43,35 @@ bereits erfolgten Reviews oder eingerichteten Branch-Schutzregeln behauptet.
 Issues werden durch diese Änderung nicht automatisch geschlossen. Wer den
 Ablauf als Agent unterstützt, beachtet zusätzlich [AGENTS.md](../AGENTS.md):
 Conventional Commits, keine Commits auf `main`, keine Issues schliessen.
+
+## 4.4 Integrationspraktik
+
+Das Team nutzt Continuous Integration (CI) für Pull Requests nach `main`.
+Automatisierte Checks liefern früh Rückmeldung zu Formatierung, Code-Regeln
+und Tests. Im Review prüft ein weiteres Teammitglied die Akzeptanzkriterien
+und die Änderung im Kontext des Backends. Der separate Release-Workflow
+paketiert einen bestimmten Quell-Commit als versioniertes JAR und Container-Image.
+So kann das Team einen konkreten Build für die Auslieferungsprüfung auswählen.
+Bei Branch-Releases kann die Veröffentlichung bereits vor dem PR-Review erfolgen.
+Für die fachliche Freigabe werden deshalb Release-Commit und PR gemeinsam geprüft.
+
+Vor dem Merge erwartet das Team eine Freigabe durch ein weiteres Teammitglied
+und erfolgreiche Jobs für den aktuellen PR-Stand.
+
+| PR-Workflow | Erwartete Jobs |
+| --- | --- |
+| [Lint](../.github/workflows/lint.yml) | **Formatting (Spotless)** und **Code Rules (Checkstyle)** |
+| [PR Gate](../.github/workflows/pr-gate.yml) | **Warm up Caches** mit den Release-Skript-Tests, **Unit Tests** und **Integration Tests** |
+
+### PR-Nachweise
+
+| Pull Request | Nachweis |
+| --- | --- |
+| [#19 – Tests auf `main`](https://github.com/Medi-App-Solution/med-due-backend/pull/19) | Gemergt mit zwei Freigaben ([Review 1](https://github.com/Medi-App-Solution/med-due-backend/pull/19#pullrequestreview-5857176458), [Review 2](https://github.com/Medi-App-Solution/med-due-backend/pull/19#pullrequestreview-5857195001)). GitHub zeigt drei bestandene Checks im [PR-Gate-Lauf](https://github.com/Medi-App-Solution/med-due-backend/actions/runs/43002877314). Der Lint-Nachweis stammt aus PR #21. |
+| [#21 – Artefaktverwaltung](https://github.com/Medi-App-Solution/med-due-backend/pull/21) | Gemergt mit erfolgreichen Läufen für [Lint](https://github.com/Medi-App-Solution/med-due-backend/actions/runs/45578851861) und [PR Gate](https://github.com/Medi-App-Solution/med-due-backend/actions/runs/45578851578). Ein Review ist im PR nicht dokumentiert. |
+
+Offen bleibt ein einzelner PR, der sowohl die Freigabe als auch alle heute
+erwarteten Jobs belegt.
 
 ## Beispiel – fiktiv, kein durchgeführter Release
 
