@@ -40,6 +40,10 @@ Die vorhandenen Testcontainers-Tests behalten ihr lokales Skip-Verhalten bei.
 
 ## Lokal prüfen
 
+Die Authentifizierungs-Integrationstests liegen als Cucumber/Gherkin-Szenarien
+unter `src/test/resources/features` und prüfen Registrierung sowie Anmeldung
+über HTTP.
+
 ```bash
 python3 -m unittest discover -s scripts/tests -v
 ./mvnw verify            # Unit- und Integrationstests
