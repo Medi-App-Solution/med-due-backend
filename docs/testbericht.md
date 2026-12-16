@@ -1,7 +1,8 @@
-# Manuelle Black-Box-Testergebnisse
+# Manuelle E2E-/Black-Box-Testergebnisse
 
-Die drei Testfälle wurden manuell mit der Med-Due-App auf einem Handy
-durchgeführt. Bewertet wurde das von aussen sichtbare Verhalten der App.
+Die drei Testfälle wurden manuell Ende-zu-Ende mit der Med-Due-App auf einem
+Handy ausgeführt. Die App wurde aus Nutzersicht bedient und anhand der sichtbaren
+Ein- und Ausgaben geprüft.
 
 | Testfall | Durchführung | Ergebnis |
 | --- | --- | --- |
