@@ -43,8 +43,8 @@ class DatabaseMigrationTests {
     EntityManager entityManager;
 
     @Test
-    void appliesInitialMigrationAndCreatesTables() {
-        assertEquals("1", flyway.info().current().getVersion().getVersion());
+    void appliesMigrationsAndCreatesTables() {
+        assertEquals("2", flyway.info().current().getVersion().getVersion());
 
         List<String> tables = List.of("users", "medications", "medication_user", "notifications", "device_tokens");
 

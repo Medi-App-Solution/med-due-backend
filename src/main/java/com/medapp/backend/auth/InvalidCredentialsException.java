@@ -3,6 +3,10 @@ package com.medapp.backend.auth;
 class InvalidCredentialsException extends RuntimeException {
 
     InvalidCredentialsException() {
-        super("Invalid email or password");
+        this("Invalid email or password");
+    }
+
+    InvalidCredentialsException(String message) {
+        super(message);
     }
 }

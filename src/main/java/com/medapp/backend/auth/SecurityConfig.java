@@ -38,7 +38,8 @@ class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(
-                        auth -> auth.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login")
+                        auth -> auth.requestMatchers(
+                                        HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/google")
                                 .permitAll()
                                 .requestMatchers(HttpMethod.GET, "/api/v1/info", "/actuator/health", "/actuator/info")
                                 .permitAll()
