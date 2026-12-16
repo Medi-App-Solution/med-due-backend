@@ -3,18 +3,25 @@
 ## Bewertung zur Abgabe
 
 Dieser Bericht dokumentiert den geprüften Testbestand und die tatsächlich
-ausgeführten Schritte. Die Tests sind vorhanden beziehungsweise teilweise in
-der CI konfiguriert; ein erfolgreicher vollständiger Testlauf ist mit den
-vorliegenden Nachweisen nicht belegt. Der Bericht ist daher kein Nachweis,
-dass alle geplanten Tests bestanden wurden.
+ausgeführten Schritte. Für Backend-Unit- und Integrationstests liegt ein
+erfolgreicher CI-Lauf aus [PR #31](https://github.com/Medi-App-Solution/med-due-backend/pull/31)
+vor. Der PR ist dennoch nicht vollständig grün: Spotless meldet
+Formatierungsfehler. Ein erfolgreicher Gesamtnachweis einschliesslich der
+geplanten Mobile-E2E-Tests liegt nicht vor.
 
 ## Backend
 
 | Test / Bereich | Vorhandener Nachweis | Ergebnis dieser Prüfung |
 | --- | --- | --- |
-| Authentifizierung | `src/test/java/com/medapp/backend/auth/AuthControllerTests.java` prüft unter anderem Registrierung, Login, ungültige Eingaben und geschützte Endpunkte mit Spring MockMvc. | Nicht ausgeführt. Die Tests prüfen zusätzlich direkt den Datenbankzustand und verwenden einen gemockten Google-ID-Token-Verifier; sie sind daher API-nahe Integrationstests, kein durchgehend reiner Black-Box-Test. |
-| HTTP-Endpunkt | `src/test/java/com/medapp/backend/status/StatusControllerIT.java` startet die Anwendung auf einem zufälligen Port und ruft `/api/v1/info` über HTTP ab. | Ausführung versucht, aber vor dem Start der Tests beim Kompilieren abgebrochen. Der Test deckt nur den Info-Endpunkt ab. |
-| Datenbankmigrationen | `src/test/java/com/medapp/backend/DatabaseMigrationTests.java` prüft Migrationen und Seed-Daten mit PostgreSQL via Testcontainers. | Nicht ausgeführt. Ein erreichbarer Docker-Daemon wird für diesen Test benötigt. |
+| Authentifizierung | [PR #31](https://github.com/Medi-App-Solution/med-due-backend/pull/31) ergänzt `AuthCucumberIT` und `src/test/resources/features/auth.feature`. Cucumber sendet mit `HttpClient` echte HTTP-Aufrufe an die Anwendung auf einem zufälligen Port; die Szenarien prüfen Registrierung (201) und Login (200) samt Access-Token. Die Tests verwenden kein MockMvc; das Repository wird nur zum Zurücksetzen des Testzustands verwendet. | [CI auf PR-Commit `81c06d1`](https://github.com/Medi-App-Solution/med-due-backend/actions/runs/49754574019): 2 Tests, 0 Fehler. |
+| HTTP-Endpunkt | `src/test/java/com/medapp/backend/status/StatusControllerIT.java` startet die Anwendung auf einem zufälligen Port und ruft `/api/v1/info` über HTTP ab. | Im CI-Lauf von PR #31 bestanden. Der lokale Ausführungsversuch in dieser Prüfung brach vor dem Start der Tests beim Kompilieren ab. Der Test deckt nur den Info-Endpunkt ab. |
+| Datenbankmigrationen | `src/test/java/com/medapp/backend/DatabaseMigrationTests.java` prüft Migrationen und Seed-Daten mit PostgreSQL via Testcontainers. | CI auf PR #31: 2 Tests bestanden, 0 übersprungen. |
+
+Im selben PR-Lauf bestanden die Unit Tests, Integration Tests und Checkstyle.
+Der [Spotless-Check](https://github.com/Medi-App-Solution/med-due-backend/actions/runs/49754574131)
+schlug wegen Formatierungsabweichungen in `SecurityConfig.java`,
+`AuthService.java` und `AuthControllerTests.java` fehl; das ist ein CI-Fehler,
+aber kein fehlgeschlagener Cucumber-Test.
 
 Der ausgeführte Befehl für den HTTP-Test war:
 
