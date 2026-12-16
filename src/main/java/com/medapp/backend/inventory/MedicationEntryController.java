@@ -63,7 +63,7 @@ class MedicationEntryController {
         service.delete(userId(jwt), id);
     }
 
-    private static Sort toSort(String sort, String direction) {
+    static Sort toSort(String sort, String direction) {
         Sort.Direction dir = switch (direction) {
             case "asc" -> Sort.Direction.ASC;
             case "desc" -> Sort.Direction.DESC;
