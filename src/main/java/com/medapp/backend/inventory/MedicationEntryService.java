@@ -2,6 +2,7 @@ package com.medapp.backend.inventory;
 
 import com.medapp.backend.shared.exception.ResourceNotFoundException;
 import java.util.List;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,8 +18,8 @@ class MedicationEntryService {
     }
 
     @Transactional(readOnly = true)
-    List<MedicationEntryResponse> list(Long userId) {
-        return entries.findByUserIdOrderByDisposalDateAscIdAsc(userId).stream()
+    List<MedicationEntryResponse> list(Long userId, Sort sort) {
+        return entries.findByUserId(userId, sort).stream()
                 .map(MedicationEntryResponse::from)
                 .toList();
     }

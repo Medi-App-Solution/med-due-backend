@@ -120,9 +120,52 @@ class MedicationEntryControllerTests {
     }
 
     @Test
+    void listIsSortedByDisposalDateByDefault() throws Exception {
+        create(token, entry("Zink", "2027-01-31"));
+        create(token, entry("aspirin", "2028-01-31"));
+        create(token, entry("Magnesium", "2026-01-31"));
+
+        mockMvc.perform(get(BASE).header("Authorization", bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Magnesium"))
+                .andExpect(jsonPath("$[1].name").value("Zink"))
+                .andExpect(jsonPath("$[2].name").value("aspirin"))
+                .andExpect(jsonPath("$[0].disposalDate").value("2026-01-31"))
+                .andExpect(jsonPath("$[0].comments").value("note"));
+    }
+
+    @Test
+    void listCanBeSortedByNameAndDirection() throws Exception {
+        create(token, entry("Zink", "2027-01-31"));
+        create(token, entry("aspirin", "2028-01-31"));
+        create(token, entry("Magnesium", "2026-01-31"));
+
+        mockMvc.perform(get(BASE + "?sort=name").header("Authorization", bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("aspirin"))
+                .andExpect(jsonPath("$[2].name").value("Zink"));
+        mockMvc.perform(get(BASE + "?sort=disposalDate&direction=desc").header("Authorization", bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("aspirin"))
+                .andExpect(jsonPath("$[2].name").value("Magnesium"));
+    }
+
+    @Test
+    void listRejectsUnknownSortParameters() throws Exception {
+        mockMvc.perform(get(BASE + "?sort=comments").header("Authorization", bearer(token)))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get(BASE + "?direction=up").header("Authorization", bearer(token)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void requestsWithoutTokenAreRejected() throws Exception {
         mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized());
+    }
+
+    private static String entry(String name, String disposalDate) {
+        return "{\"name\":\"" + name + "\",\"disposalDate\":\"" + disposalDate + "\",\"comments\":\"note\"}";
     }
 
     private ResultActions create(String userToken, String body) throws Exception {
