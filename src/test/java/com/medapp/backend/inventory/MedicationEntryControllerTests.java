@@ -64,8 +64,7 @@ class MedicationEntryControllerTests {
     void createRejectsMissingNameOrDate() throws Exception {
         create(token, """
                         {"name":" "}
-                        """)
-                .andExpect(status().isBadRequest());
+                        """).andExpect(status().isBadRequest());
         assertThat(entries.count()).isZero();
     }
 
