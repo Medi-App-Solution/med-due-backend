@@ -154,6 +154,9 @@ environment when the database is not on the container's localhost.
 
 ## Tests
 
+Der aktuelle Prüfstand und die offenen Nachweise sind in
+[`docs/testbericht.md`](docs/testbericht.md) dokumentiert.
+
 ```bash
 ./mvnw verify            # both
 ./mvnw verify -DskipITs  # unit
