@@ -41,7 +41,8 @@ class AuthService {
 
     @Transactional(readOnly = true)
     AuthResponse login(LoginRequest request) {
-        Optional<User> user = userRepository.findByEmail(normalizeEmail(request.email()))
+        Optional<User> user = userRepository
+                .findByEmail(normalizeEmail(request.email()))
                 .filter(account -> account.getPasswort() != null);
         // Always run a hash comparison so response times do not reveal whether an email exists.
         String hash = user.map(User::getPasswort).orElse(dummyHash);

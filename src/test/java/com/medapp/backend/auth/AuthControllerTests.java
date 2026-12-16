@@ -249,9 +249,8 @@ class AuthControllerTests {
     }
 
     private ResultActions google(String idToken) throws Exception {
-        return mockMvc.perform(post("/api/auth/google")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
+        return mockMvc.perform(
+                post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content("""
                         {"idToken": "%s"}
                         """.formatted(idToken)));
     }
