@@ -1,12 +1,17 @@
-# language: de
-Funktionalität: Authentifizierung
+Feature: Authentication
 
-  Szenario: Benutzer registriert sich
-    Angenommen ich verwende die Zugangsdaten "alice@example.com" und "secret-password"
-    Wenn ich mich registriere
-    Dann ich erhalte HTTP-Status 201 und einen Zugriffstoken
+  Scenario: User registers
 
-  Szenario: Registrierter Benutzer meldet sich an
-    Angenommen ein Benutzer mit den Zugangsdaten "bob@example.com" und "secret-password" registriert ist
-    Wenn ich mich anmelde
-    Dann ich erhalte HTTP-Status 200 und einen Zugriffstoken
+    Given I use the credentials "alice@example.com" and "secret-password"
+
+    When I register
+
+    Then I receive HTTP status 201 and an access token
+
+  Scenario: Registered user logs in
+
+    Given a user with the credentials "bob@example.com" and "secret-password" is registered
+
+    When I log in
+
+    Then I receive HTTP status 200 and an access token

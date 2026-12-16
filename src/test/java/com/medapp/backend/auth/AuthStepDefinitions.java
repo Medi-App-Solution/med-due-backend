@@ -11,54 +11,55 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-class AuthStepDefinitions {
+public class AuthStepDefinitions {
 
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
-    @Autowired
-    private UserRepository userRepository;
-
-    @LocalServerPort
-    private int port;
+    private final UserRepository userRepository;
+    private final int port;
 
     private String email;
     private String password;
     private HttpResponse<String> response;
 
+    public AuthStepDefinitions(UserRepository userRepository, @LocalServerPort int port) {
+        this.userRepository = userRepository;
+        this.port = port;
+    }
+
     @Before
-    void resetDatabase() {
+    public void resetDatabase() {
         userRepository.deleteAll();
         response = null;
     }
 
-    @Given("ich verwende die Zugangsdaten {string} und {string}")
-    void useCredentials(String email, String password) {
+    @Given("I use the credentials {string} and {string}")
+    public void useCredentials(String email, String password) {
         this.email = email;
         this.password = password;
     }
 
-    @Given("ein Benutzer mit den Zugangsdaten {string} und {string} registriert ist")
-    void registeredUser(String email, String password) throws Exception {
+    @Given("a user with the credentials {string} and {string} is registered")
+    public void registeredUser(String email, String password) throws Exception {
         useCredentials(email, password);
         post("/api/auth/register");
         assertThat(response.statusCode()).isEqualTo(201);
     }
 
-    @When("ich mich registriere")
-    void register() throws Exception {
+    @When("I register")
+    public void register() throws Exception {
         post("/api/auth/register");
     }
 
-    @When("ich mich anmelde")
-    void login() throws Exception {
+    @When("I log in")
+    public void login() throws Exception {
         post("/api/auth/login");
     }
 
-    @Then("ich erhalte HTTP-Status {int} und einen Zugriffstoken")
-    void receiveStatusAndAccessToken(int expectedStatus) {
+    @Then("I receive HTTP status {int} and an access token")
+    public void receiveStatusAndAccessToken(int expectedStatus) {
         assertThat(response.statusCode()).isEqualTo(expectedStatus);
         String accessToken = JsonPath.read(response.body(), "$.accessToken");
         assertThat(accessToken).isNotBlank();
