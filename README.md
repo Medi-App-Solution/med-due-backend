@@ -22,7 +22,7 @@ modules are still built and deployed as a single application.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│  home        application info endpoint (/api/v1/info)        │
+│  status      application info endpoint (/api/v1/info)        │
 ├──────────────────────────────────────────────────────────────┤
 │  auth        registration, login, logout, JWTs (/api/auth)   │
 ├──────────────────────────────────────────────────────────────┤
@@ -43,18 +43,20 @@ modules are still built and deployed as a single application.
 ```
 src/main/java/com/medapp/backend
 ├── MedDueBackendApplication.java   # Application entry point
-├── home/                           # Home module (feature)
-│   ├── HomeController.java         # REST controller (HTTP layer)
-│   ├── HomeService.java            # Business logic
-│   └── AppInfo.java                # Module-local DTO
+├── auth/                           # Registration, login, logout, JWT security
+├── barcode/                        # Barcode decoding and lookup
+├── inventory/                      # Medication entries and catalog
+├── notification/                   # Device tokens, daily reminder job, FCM
+├── status/                         # Application info endpoint
 └── shared/                         # Shared module (cross-cutting)
     ├── package-info.java           # @ApplicationModule(type = OPEN)
-    └── exception/                  # Global exception handling
+    ├── exception/                  # Global exception handling
+    └── info/                       # Actuator build info
 ```
 
 ### Design decisions
 
-- **Package by feature**: each module (`home`, `shared`) encapsulates its own
+- **Package by feature**: each module (for example `inventory`) encapsulates its own
   controllers, services and DTOs. Sub-packages are module-internal and must not
   be accessed from other modules.
 - **Module boundaries** are enforced and verified by Spring Modulith. A module
