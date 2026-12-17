@@ -29,6 +29,7 @@
 	<properties>
 		<java.version>25</java.version>
 		<spring-modulith.version>2.1.1</spring-modulith.version>
+		<google-auth-library.version>1.61.0</google-auth-library.version>
 		<!-- -DskipUTs runs only integration tests (*IT), -DskipITs only unit tests -->
 		<skipUTs>false</skipUTs>
 		<!-- Code quality tools, see docs/code-guidelines.md -->
@@ -89,6 +90,12 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+		</dependency>
+		<!-- OAuth2 access tokens for the FCM HTTP v1 API; not managed by the Spring Boot BOM -->
+		<dependency>
+			<groupId>com.google.auth</groupId>
+			<artifactId>google-auth-library-oauth2-http</artifactId>
+			<version>${google-auth-library.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.projectlombok</groupId>

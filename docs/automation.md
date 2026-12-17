@@ -62,6 +62,15 @@ ausgeschlossen und darf nie committet werden. Vorlage ist `.env.example`.
 | `JWT_SECRET` | ja | HMAC-SHA256-Schlüssel, mindestens 32 Bytes. |
 | `JWT_EXPIRATION` | nein | Gültigkeitsdauer der Access-Tokens, Standard `1h`. |
 | `DB_URL` | nein | Vollständige JDBC-URL; überschreibt die Werte aus Host, Port und Name. |
+| `FCM_PROJECT_ID` | nein | Firebase-Projekt-ID. Leer: Push ist deaktiviert. |
+| `FCM_CREDENTIALS_FILE` | nein | Pfad zum Service-Account-Schlüssel. Leer: Application Default Credentials. |
+| `PUSH_CRON` | nein | Spring-Cron des Erinnerungs-Jobs, Standard `0 0 8 * * *`. |
+| `PUSH_ZONE` | nein | Zeitzone für Cron und «heute», Standard `Europe/Zurich`. |
+| `PUSH_CATCH_UP_DAYS` | nein | Nachgeholte Tage nach einem Ausfall, Standard `3`, höchstens `14`. |
+
+`PUSH_CRON` enthält Leerzeichen. Die Variable gehört deshalb in die Umgebung
+des Prozesses und nicht in `.env`, weil die Datei auch von der Shell geladen
+wird.
 
 Spring Boot importiert `.env` über `spring.config.import`. Docker Compose liest
 dieselbe Datei und bricht bei fehlenden Passwörtern ab. Details stehen in

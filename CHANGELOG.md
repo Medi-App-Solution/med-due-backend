@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Push notifications for disposal dates: `PUT` and `DELETE /api/v1/device-tokens`
+  manage the FCM tokens of a user, and a daily job sends a reminder on the
+  disposal date. Configured with `FCM_PROJECT_ID` and `FCM_CREDENTIALS_FILE`.
+  Migration `V4` adds `notifications.claimed_at`.
 - Local automation via `Makefile` for lint, formatting, build, unit and
   integration tests, database lifecycle, application start and container build.
 - `scripts/setup-env.sh` creates `.env` with generated database passwords and

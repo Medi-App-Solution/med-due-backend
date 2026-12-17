@@ -60,6 +60,7 @@ erDiagram
         varchar type
         date scheduled_for
         varchar status
+        timestamptz claimed_at
         timestamptz sent_at
         timestamptz created_at
     }
@@ -161,6 +162,7 @@ Stores scheduled disposal reminders for an inventory entry.
 | `type` | `VARCHAR(32)` | not null, non-blank, default `DISPOSAL_REMINDER` | Notification type. |
 | `scheduled_for` | `DATE` | not null | Date on which the notification becomes due. |
 | `status` | `VARCHAR(16)` | not null, default `PENDING`, check constraint | `PENDING`, `SENT`, `FAILED` or `CANCELLED`. |
+| `claimed_at` | `TIMESTAMPTZ` | nullable | Set while an instance is sending the reminder. |
 | `sent_at` | `TIMESTAMPTZ` | nullable | Time at which the notification was sent. |
 | `created_at` | `TIMESTAMPTZ` | not null, default `now()` | Creation timestamp. |
 
@@ -173,6 +175,16 @@ Constraints and indexes:
   due date.
 - `notifications_unique_schedule` also provides the index used for lookups by
   inventory entry.
+
+The daily job writes these rows. It claims a row by setting `claimed_at`, sends
+the push outside of any transaction, then stores the status and clears the claim.
+A claim older than 30 minutes belongs to a crashed run and can be taken over.
+
+- `PENDING` — not sent yet, or the user has no registered device.
+- `SENT` — at least one device got the reminder. Never sent again.
+- `FAILED` — no device got it. Retried while the date is in the catch-up window.
+- `CANCELLED` — the entry got another date during the run, or no device was
+  registered before the window closed. Sent after all if the entry is due again.
 
 `notifications` deliberately has no `user_id` or `medication_id`. Both are
 available through `medication_user`, so storing them again would duplicate data.
@@ -188,7 +200,7 @@ Stores push-notification device tokens registered by a user.
 | `token` | `VARCHAR(512)` | not null, non-blank, unique | FCM registration token. |
 | `platform` | `VARCHAR(16)` | not null, check constraint | `ANDROID`, `IOS` or `WEB`. |
 | `created_at` | `TIMESTAMPTZ` | not null, default `now()` | Registration timestamp. |
-| `last_used_at` | `TIMESTAMPTZ` | not null, default `now()` | Last successful use of the token. |
+| `last_used_at` | `TIMESTAMPTZ` | not null, default `now()` | Last registration of, or successful push to, the token. |
 
 Indexes:
 
@@ -196,8 +208,8 @@ Indexes:
 - `device_tokens_user_id_idx` — supports loading all devices for a user.
 
 A user can register multiple devices. When a token is re-registered for another
-user, the application should update `user_id` and `last_used_at` instead of
-creating a duplicate row.
+user, the application updates `user_id` and `last_used_at` instead of creating a
+duplicate row. Tokens that FCM reports as unregistered are deleted.
 
 ## Relationships
 

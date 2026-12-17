@@ -26,6 +26,9 @@ modules are still built and deployed as a single application.
 ├──────────────────────────────────────────────────────────────┤
 │  auth        registration, login and JWT security (/api/auth)│
 ├──────────────────────────────────────────────────────────────┤
+│  notification  device tokens (/api/v1/device-tokens) and the  │
+│              daily disposal reminder; uses inventory         │
+├──────────────────────────────────────────────────────────────┤
 │  shared      cross-cutting infrastructure (OPEN module)      │
 │              e.g. global exception handling                  │
 └──────────────────────────────────────────────────────────────┘
@@ -258,3 +261,40 @@ as `serverClientId`. The client sends `account.authentication.idToken` to
 `GET /api/auth/me` and other protected endpoints. The server identifies returning
 Google users by Google's `sub` claim. Existing accounts with the same email
 address require their original sign-in method.
+
+## Push notifications
+
+The `notification` module stores the devices of a user and sends a push message
+when a medication entry reaches its disposal date.
+
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| `PUT` | `/api/v1/device-tokens` | Bearer | Registers an FCM token (`{"token": "…", "platform": "ANDROID"}`, also `IOS` or `WEB`) and returns `{"id", "platform"}`. Repeating the call is safe. A token of another user moves to the caller. |
+| `DELETE` | `/api/v1/device-tokens/{id}` | Bearer | Removes a token of the caller with `204`, otherwise `404`. |
+
+The app registers its token after every login and whenever FCM issues a new one.
+It keeps the returned `id` and calls `DELETE` at logout, before it discards the
+access token.
+
+The job runs daily at 08:00 in `Europe/Zurich`:
+
+- It also covers disposal dates of the last 3 days, so a downtime or a failed
+  delivery is made up for by the next run.
+- It is safe to run more often or on several instances. With
+  `PUSH_CRON="0 0 8-20 * * *"`, failed reminders are retried within the hour
+  instead of on the next day.
+- A reminder counts as sent when at least one device got it. It goes to the 20
+  most recently used devices of the user.
+- Without a device, the reminder stays `PENDING` and is sent if a device is
+  registered in time. After the 3 days it becomes `CANCELLED`.
+- If the server crashes after FCM accepted a message but before this is stored,
+  the reminder is sent again. It then replaces the first one on the device.
+- The text is neutral, because lock screens and Google can see it. The data
+  payload has `type` (`DISPOSAL_REMINDER`) and `entryId`, so the app can open the
+  entry.
+
+Push needs a Firebase project: set `FCM_PROJECT_ID`, and `FCM_CREDENTIALS_FILE`
+to a service account key with the Firebase Cloud Messaging API role. Without
+a file, Application Default Credentials are used. Without credentials the
+application starts normally, logs that push is disabled, and sends nothing. All
+variables are listed in [`docs/automation.md`](docs/automation.md).
