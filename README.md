@@ -24,7 +24,7 @@ modules are still built and deployed as a single application.
 ┌──────────────────────────────────────────────────────────────┐
 │  home        application info endpoint (/api/v1/info)        │
 ├──────────────────────────────────────────────────────────────┤
-│  auth        registration, login and JWT security (/api/auth)│
+│  auth        registration, login, logout, JWTs (/api/auth)   │
 ├──────────────────────────────────────────────────────────────┤
 │  shared      cross-cutting infrastructure (OPEN module)      │
 │              e.g. global exception handling                  │
@@ -72,6 +72,7 @@ migration in
 | `medication_user` | A user's medication entry with its disposal date and comments. |
 | `notifications` | Scheduled disposal-date reminders for a user's medication entry. |
 | `device_tokens` | Push-notification tokens registered by users. |
+| `revoked_tokens` | IDs of access tokens revoked by logout, kept until the token has expired. |
 
 The connection table is named `medication_user` (the `stock` table mentioned in
 issue #10). Flyway owns the schema; Hibernate only validates JPA mappings.
@@ -230,7 +231,8 @@ lifetime, default `1h`).
 ## Authentication
 
 The `auth` module issues stateless JWT access tokens (HS256) and validates them
-with Spring Security's OAuth2 resource server (signature, expiry and issuer).
+with Spring Security's OAuth2 resource server (signature, expiry, issuer and
+revocation).
 Passwords are stored as BCrypt hashes in `users.password_hash`; emails are
 normalized to lowercase.
 
@@ -239,6 +241,7 @@ normalized to lowercase.
 | `POST` | `/api/auth/register` | public | Creates a user (`{"email", "password"}`, password 8–72 characters and max. 72 bytes) and returns a token. `409` if the email exists. |
 | `POST` | `/api/auth/login` | public | Returns a token for valid credentials, otherwise `401`. |
 | `POST` | `/api/auth/google` | public | Exchanges a Google ID token (`{"idToken": "…"}`) for a MedDue token. Creates the account on first sign-in and returns `200`. Returns `401` for invalid tokens, `409` for an existing email on another account and `503` if Google sign-in is unavailable. |
+| `POST` | `/api/auth/logout` | Bearer | Revokes the token used for the request and returns `204`. That token then gets `401` everywhere, including a second logout. Other tokens of the user stay valid. |
 | `GET` | `/api/auth/me` | Bearer | Returns `id` and `email` of the authenticated user. |
 
 Token response:
@@ -258,3 +261,14 @@ as `serverClientId`. The client sends `account.authentication.idToken` to
 `GET /api/auth/me` and other protected endpoints. The server identifies returning
 Google users by Google's `sub` claim. Existing accounts with the same email
 address require their original sign-in method.
+
+### Logout
+
+Every token has a unique ID (`jti`). Logout stores this ID and the expiry in
+`revoked_tokens`, never the token itself, and every authenticated request checks
+it. Each logout also deletes IDs whose token expired more than 60 seconds ago,
+the clock skew that token validation tolerates.
+
+Tokens without a `jti` were issued before logout existed. They cannot be revoked
+and are rejected with `401`, so users have to sign in once after this version is
+deployed.
