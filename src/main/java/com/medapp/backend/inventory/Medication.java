@@ -23,6 +23,9 @@ class Medication {
     @Column(nullable = false)
     private String name;
 
+    @Column(length = 14)
+    private String gtin;
+
     Medication(String name) {
         this.name = name;
     }
