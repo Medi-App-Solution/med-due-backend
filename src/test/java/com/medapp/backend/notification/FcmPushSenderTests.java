@@ -1,6 +1,7 @@
 package com.medapp.backend.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.jayway.jsonpath.JsonPath;
 import com.medapp.backend.notification.PushSender.Message;
@@ -20,11 +21,16 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.stream.Stream;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
@@ -152,6 +158,42 @@ class FcmPushSenderTests {
         assertThat(invalidFile.isEnabled()).isFalse();
         assertThat(noProject.send(DEVICE_TOKEN, MESSAGE)).isEqualTo(Result.FAILED);
         assertThat(output).contains("Push notifications are disabled");
+    }
+
+    @ParameterizedTest
+    @MethodSource("unusableCredentials")
+    void unusableCredentialsFileDisablesPushWithoutLoggingItsContent(
+            String description, String content, CapturedOutput output) throws Exception {
+        Path file = directory.resolve("credentials.json");
+        if (content != null) {
+            Files.writeString(file, content);
+        }
+
+        assertThat(sender("demo", file.toString()).isEnabled()).isFalse();
+
+        assertThat(output.getOut().lines().filter(line -> line.contains("ERROR")))
+                .singleElement(InstanceOfAssertFactories.STRING)
+                .contains("Push notifications are disabled");
+        assertThat(output).doesNotContain("SECRET");
+    }
+
+    static Stream<Arguments> unusableCredentials() {
+        String brokenKey = """
+                {"type":"service_account","project_id":"demo","private_key_id":"SECRET-id","client_id":"1",
+                "client_email":"SECRET@demo.iam.gserviceaccount.com","private_key":"%s"}
+                """;
+        return Stream.of(
+                arguments("missing file", null),
+                arguments("empty file", ""),
+                arguments("truncated JSON", "{\"type\":"),
+                arguments("array", "[]"),
+                arguments("no fields", "{\"type\":\"service_account\"}"),
+                arguments("unknown type", "{\"type\":\"SECRET\"}"),
+                arguments("private_key is not PEM", brokenKey.formatted("SECRET")),
+                arguments(
+                        "private_key is not a key",
+                        brokenKey.formatted(
+                                "-----BEGIN PRIVATE KEY-----\\nSECRETSECRET\\n-----END PRIVATE KEY-----\\n")));
     }
 
     private FcmPushSender sender() throws Exception {

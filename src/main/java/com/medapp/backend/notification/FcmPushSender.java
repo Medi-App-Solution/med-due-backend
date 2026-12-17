@@ -114,8 +114,14 @@ class FcmPushSender implements PushSender {
             log.info("Push notifications are enabled for Firebase project {}", fcm.projectId());
             // The library would retry for minutes. The next device or run is the retry.
             return loaded.createScoped(SCOPE).createWithCustomRetryStrategy(false);
-        } catch (IOException | IllegalArgumentException ex) {
-            log.error("Push notifications are disabled: cannot load the FCM credentials: {}", ex.toString());
+        } catch (IOException | RuntimeException ex) {
+            // The library throws unchecked exceptions for malformed JSON, and its messages can quote the file.
+            log.error(
+                    "Push notifications are disabled: cannot load the FCM credentials from {} ({})",
+                    StringUtils.hasText(fcm.credentialsFile())
+                            ? "FCM_CREDENTIALS_FILE"
+                            : "Application Default Credentials",
+                    ex.getClass().getSimpleName());
             return null;
         }
     }
