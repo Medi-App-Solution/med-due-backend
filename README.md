@@ -347,7 +347,9 @@ unchanged as a JSON string; the group separator is escaped as `\u001d`:
   EAN/UPC numbers contain no date.
 - `disposalDate` is the expiry date (AI 17). Day `00` means the last day of the
   month.
-- `name` comes from the `medications` catalog. The lookup never writes to it.
+- `name` comes from the `medications` catalog, which is filled daily with the
+  medicines authorised in Switzerland. See
+  [`docs/medication-catalog.md`](docs/medication-catalog.md).
 
 | Status | Meaning |
 | --- | --- |

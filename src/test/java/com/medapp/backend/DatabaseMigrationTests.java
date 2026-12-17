@@ -33,6 +33,7 @@ class DatabaseMigrationTests {
         registry.add("spring.flyway.url", postgres::getJdbcUrl);
         registry.add("spring.flyway.user", postgres::getUsername);
         registry.add("spring.flyway.password", postgres::getPassword);
+        registry.add("app.catalog.enabled", () -> "false");
         registry.add("app.security.jwt.secret", () -> "test-secret-for-jwt-signing-at-least-32-bytes");
     }
 

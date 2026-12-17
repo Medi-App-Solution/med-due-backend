@@ -129,8 +129,10 @@ stores `medication_id`, not the GTIN; the GTIN is obtained by joining
 `medications`. This avoids storing the same GTIN in two tables and keeps manual
 medications without a GTIN possible.
 
-Rows can be shared between users, so the application never renames them. When a
-user renames an entry, the entry is linked to a new row without a GTIN. Rows
+Rows with a GTIN are imported from Swissmedic, see
+[medication-catalog.md](medication-catalog.md). Only this import changes them. Rows
+can be shared between users, so when a user renames an entry, the entry is linked to a
+new row without a GTIN. Rows
 without a GTIN are deleted with the last entry that uses them; rows with a GTIN
 always stay.
 

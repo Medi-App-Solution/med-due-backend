@@ -1,18 +1,28 @@
 package com.medapp.backend.inventory;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/** Read access to the shared medication catalog for other modules. */
+/** The shared medication catalog. Other modules can only read it. */
 @Service
+@EnableConfigurationProperties(CatalogProperties.class)
 public class MedicationCatalog {
 
-    private final MedicationRepository medications;
+    private static final int BATCH_SIZE = 1000;
 
-    MedicationCatalog(MedicationRepository medications) {
+    private final MedicationRepository medications;
+    private final JdbcTemplate jdbc;
+
+    MedicationCatalog(MedicationRepository medications, JdbcTemplate jdbc) {
         this.medications = medications;
+        this.jdbc = jdbc;
     }
 
     /**
@@ -27,5 +37,38 @@ public class MedicationCatalog {
                 .map(gtin14::substring)
                 .toList();
         return medications.findFirstByGtinInOrderById(storedForms).map(Medication::getName);
+    }
+
+    /**
+     * Adds new medications and updates changed ones. Medications missing in the list stay, because users may still own
+     * a pack that is no longer sold.
+     *
+     * @return number of new or changed medications
+     */
+    @Transactional
+    int store(List<CatalogMedication> catalog) {
+        Map<String, CatalogMedication> stored = new HashMap<>();
+        jdbc.query("SELECT gtin, name, manufacturer FROM medications WHERE gtin IS NOT NULL", row -> {
+            stored.put(row.getString(1), new CatalogMedication(row.getString(1), row.getString(2), row.getString(3)));
+        });
+        List<CatalogMedication> added = catalog.stream()
+                .filter(item -> !stored.containsKey(item.gtin()))
+                .toList();
+        List<CatalogMedication> changed = catalog.stream()
+                .filter(item -> stored.containsKey(item.gtin()) && !item.equals(stored.get(item.gtin())))
+                .toList();
+
+        // Another instance may insert the same medications at the same time.
+        write("INSERT INTO medications (name, manufacturer, gtin) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", added);
+        write("UPDATE medications SET name = ?, manufacturer = ? WHERE gtin = ?", changed);
+        return added.size() + changed.size();
+    }
+
+    private void write(String sql, List<CatalogMedication> items) {
+        jdbc.batchUpdate(sql, items, BATCH_SIZE, (statement, item) -> {
+            statement.setString(1, item.name());
+            statement.setString(2, item.manufacturer());
+            statement.setString(3, item.gtin());
+        });
     }
 }

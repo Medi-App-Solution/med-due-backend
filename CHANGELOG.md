@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- The medication catalog is filled automatically with all medicines authorised in
+  Switzerland (Swissmedic open data), so scanned Swiss barcodes return a name. See
+  `docs/medication-catalog.md`. `CATALOG_IMPORT_ENABLED=false` turns it off.
 - `POST /api/auth/logout` revokes the token used for the request. Tokens now carry
   a unique ID (`jti`); revoked IDs are stored in `revoked_tokens` (Flyway V3) until
   the token expires. Tokens issued before this version have no ID and are rejected
