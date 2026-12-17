@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Swagger UI at `/swagger-ui.html` and the OpenAPI description at `/v3/api-docs`,
+  for local development. Off unless `SWAGGER_ENABLED=true`.
 - The medication catalog is filled automatically with all medicines authorised in
   Switzerland (Swissmedic open data), so scanned Swiss barcodes return a name. See
   `docs/medication-catalog.md`. `CATALOG_IMPORT_ENABLED=false` turns it off.

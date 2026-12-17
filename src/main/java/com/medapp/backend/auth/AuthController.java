@@ -1,5 +1,6 @@
 package com.medapp.backend.auth;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import java.util.Objects;
 import org.springframework.http.HttpStatus;
@@ -26,17 +27,20 @@ class AuthController {
         this.jwtService = jwtService;
     }
 
+    @SecurityRequirements
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     AuthResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
     }
 
+    @SecurityRequirements
     @PostMapping("/login")
     AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
     }
 
+    @SecurityRequirements
     @PostMapping("/google")
     AuthResponse google(@Valid @RequestBody GoogleLoginRequest request) {
         return googleAuthService.login(request.idToken());

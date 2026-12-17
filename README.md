@@ -141,6 +141,15 @@ The application starts on `http://localhost:8080`.
 - Actuator info endpoint: `http://localhost:8080/actuator/info`
 - Application info endpoint: `http://localhost:8080/api/v1/info`
 
+### Swagger UI
+
+Set `SWAGGER_ENABLED=true` in `.env` (already set in `.env.example`), restart the
+application and open `http://localhost:8080/swagger-ui.html`.
+
+To call protected endpoints, run `POST /api/auth/login`, copy the `accessToken`
+and paste it under **Authorize**, without `Bearer`. The OpenAPI description is at
+`/v3/api-docs`. Both are off by default; keep them off on a server.
+
 ### Build
 
 ```bash
