@@ -107,7 +107,7 @@ class BarcodeTests {
     @ParameterizedTest
     @ValueSource(strings = {"270230", "270229", "271301", "270001", "270332", "27033A", "٢٧٠٣٣١"})
     void rejectsInvalidExpiryDate(String yymmdd) {
-        assertInvalid("01" + GTIN + "17" + yymmdd, "Barcode contains an invalid expiry date (AI 17)");
+        assertInvalid("01" + GTIN + "17" + yymmdd, "Barcode contains an invalid expiry date");
     }
 
     @ParameterizedTest
@@ -120,7 +120,6 @@ class BarcodeTests {
     @ValueSource(
             strings = {
                 "hello",
-                "https://example.com/01/07680123456781",
                 "0",
                 "01",
                 "(",
@@ -160,14 +159,110 @@ class BarcodeTests {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "https://id.gs1.org/01/" + GTIN + "/10/ABC-1/21/SN42?17=270331",
+                "]Q1https://id.gs1.org/01/" + GTIN + "/10/ABC-1/21/SN42?17=270331",
+                "HTTPS://ID.GS1.ORG/01/" + GTIN + "/10/ABC-1/21/SN42?17=270331",
+                "http://brand.example.ch:8080/de/med/01/" + GTIN + "/10/ABC-1/21/SN42/?17=270331#info",
+                "https://example.ch/01/" + GTIN + "/22/2A/10/ABC-1/21/SN42?linkType=gs1:epil&3103=000195&17=270331",
+                "https://example.ch/01/" + GTIN + "/10/ABC%2D1/21/SN42?utm;17=270331",
+                "https://example.ch/01/" + GTIN + "/21/SN42?10=ABC-1&17=270331",
+                "https://example.ch/01/7680123456781/10/ABC-1/21/SN42?7003=2703311200",
+            })
+    void readsGs1DigitalLink(String scanned) {
+        assertThat(parse(scanned)).isEqualTo(FULL);
+    }
+
+    @Test
+    void readsDigitalLinkExamplesOfTheStandard() {
+        assertThat(parse("https://id.gs1.org/01/09520123456788/10/ABC1/21/12345?17=180426"))
+                .isEqualTo(new Barcode("09520123456788", LocalDate.of(2018, 4, 26), "ABC1", "12345"));
+        assertThat(parse("https://example.com/01/09520123456788?3103=000195&3922=0299&17=201225"))
+                .isEqualTo(new Barcode("09520123456788", LocalDate.of(2020, 12, 25), null, null));
+        assertThat(parse("https://brand.example.com/some-extra/pathinfo/01/09520123456788"))
+                .isEqualTo(new Barcode("09520123456788", null, null, null));
+    }
+
+    @Test
+    void decodesSpecialCharactersInDigitalLink() {
+        assertThat(parse("https://example.ch/01/" + GTIN + "/10/A%2FB+C%2B/21/01?17=270300"))
+                .isEqualTo(new Barcode(GTIN, LocalDate.of(2027, 3, 31), "A/B+C+", "01"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "https://www.swissmedicinfo.ch/ViewMonographie",
+                "https://swissmedicinfo-pro.ch/?Lang=DE&17=270331",
+                "https://example.ch",
+                "https://example.ch/01/",
+                "https://example.ch/01/hello",
+                "https://example.ch/?url=/01/" + GTIN,
+                "https://example.ch/00/195201234567891232",
+            })
+    void explainsLinkWithoutMedicineData(String scanned) {
+        assertInvalid(
+                scanned, "This QR code is only a web link without medicine data. Scan the other code on the package");
+    }
+
+    @Test
+    void rejectsInvalidDataInDigitalLink() {
+        String link = "https://example.ch/01/" + GTIN;
+        assertInvalid("https://example.ch/01/07680123456782", "GTIN check digit is wrong");
+        assertInvalid(link + "?17=271345", "Barcode contains an invalid expiry date");
+        assertInvalid(link + "?17=", "Barcode contains an invalid expiry date");
+        assertInvalid(link + "?17=270331&17=280331", "Barcode contains conflicting values for AI 17");
+        assertInvalid(link + "/10/%ZZ", "Barcode is neither a valid EAN/UPC/GTIN number nor valid GS1 data");
+        assertThatThrownBy(() -> parse(link + "/10/%00")).isInstanceOf(InvalidBarcodeException.class);
+        assertThatThrownBy(() -> parse(link + "/10/%FF")).isInstanceOf(InvalidBarcodeException.class);
+    }
+
+    @Test
+    void readsExpiryDateWithTime() {
+        LocalDate expected = LocalDate.of(2027, 3, 31);
+        assertThat(parse("01" + GTIN + "7003" + "2703311430").disposalDate()).isEqualTo(expected);
+        assertThat(parse("(01)" + GTIN + "(7003)2703311430(10)ABC-1").disposalDate())
+                .isEqualTo(expected);
+        assertThat(parse("01" + GTIN + "7003" + "2801011430" + GS + "17270331").disposalDate())
+                .isEqualTo(expected);
+        assertInvalid("01" + GTIN + "7003" + "270331", "Barcode contains an invalid expiry date");
+        assertInvalid("01" + GTIN + "7003" + "2713311430", "Barcode contains an invalid expiry date");
+    }
+
     @Test
     void randomInputIsParsedOrRejected() {
-        String[] parts = {GS, "01", "17", "10", "21", "(", ")", "]", "d2", "0", "9", "A", " ", "\u0000", "\uD83D", GTIN
+        String[] parts = {
+            "https://a.ch",
+            "/",
+            "?",
+            "=",
+            "&",
+            "%2",
+            "#",
+            "7003",
+            GS,
+            "01",
+            "17",
+            "10",
+            "21",
+            "(",
+            ")",
+            "]",
+            "d2",
+            "0",
+            "9",
+            "A",
+            " ",
+            "\u0000",
+            "\uD83D",
+            GTIN
         };
         Random random = new Random(3);
         for (int i = 0; i < 50_000; i++) {
             StringBuilder scanned = new StringBuilder();
-            for (int length = random.nextInt(12); length >= 0; length--) {
+            for (int length = random.nextInt(16); length >= 0; length--) {
                 scanned.append(parts[random.nextInt(parts.length)]);
             }
             try {

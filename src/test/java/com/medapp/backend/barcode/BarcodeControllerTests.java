@@ -71,6 +71,21 @@ class BarcodeControllerTests {
     }
 
     @Test
+    void returnsNameAndDateOfQrCodeWithDigitalLink() throws Exception {
+        lookup("https://id.gs1.org/01/07680123456781/10/ABC/21/SN42?17=270331")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Dafalgan 500 mg"))
+                .andExpect(jsonPath("$.disposalDate").value("2027-03-31"))
+                .andExpect(jsonPath("$.batch").value("ABC"))
+                .andExpect(jsonPath("$.serial").value("SN42"));
+    }
+
+    @Test
+    void explainsQrCodeOfTheLeaflet() throws Exception {
+        expectError(lookup("https://www.swissmedicinfo.ch/"), 400, containsString("only a web link"));
+    }
+
+    @Test
     void returnsNameWithoutDateForEan() throws Exception {
         lookup("7680123456781")
                 .andExpect(status().isOk())
@@ -150,7 +165,7 @@ class BarcodeControllerTests {
         expectError(lookup(" "), 400, containsString("barcode: must not be blank"));
         expectError(send("{}"), 400, containsString("barcode: must not be blank"));
         expectError(send("{\"barcode\":null}"), 400, containsString("barcode: must not be blank"));
-        expectError(lookup("9".repeat(513)), 400, containsString("barcode: size must be between"));
+        expectError(lookup("9".repeat(2049)), 400, containsString("barcode: size must be between"));
     }
 
     @ParameterizedTest

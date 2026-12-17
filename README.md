@@ -339,20 +339,29 @@ unchanged as a JSON string; the group separator is escaped as `\u001d`:
 }
 ```
 
-- Supported: GS1 element strings (DataMatrix, GS1-128, QR Code, DataBar), with or
-  without symbology identifier and in the printed form `(01)…(17)…`, as well as
-  plain EAN-8, UPC-A, EAN-13 and GTIN-14 numbers. UPC-E and GS1 Digital Link are
-  not supported.
+- Supported:
+  - GS1 element strings (DataMatrix, GS1-128, QR Code, DataBar), with or without
+    symbology identifier and in the printed form `(01)…(17)…`. The square code on
+    most medicine packages is a GS1 DataMatrix.
+  - QR codes with a GS1 Digital Link, for example
+    `https://id.gs1.org/01/07680123456781/10/ABC/21/SN42?17=270331`, on any domain.
+    The server only reads the link and never opens it.
+  - Plain EAN-8, UPC-A, EAN-13 and GTIN-14 numbers.
+- Not supported: UPC-E and compressed GS1 Digital Links.
+- QR codes that only link to the leaflet, for example on swissmedicinfo.ch, contain
+  no medicine data. They return `400` with a message to scan the other code.
 - `gtin` always has 14 digits. Values that cannot be resolved are `null`. Plain
   EAN/UPC numbers contain no date.
-- `disposalDate` is the expiry date (AI 17). Day `00` means the last day of the
+- `disposalDate` is the expiry date (AI 17, otherwise AI 7003 without the time). Day `00` means the last day of the
   month.
-- `name` comes from the `medications` catalog. The lookup never writes to it.
+- `name` comes from the `medications` catalog, which is filled daily with the
+  medicines authorised in Switzerland. See
+  [`docs/medication-catalog.md`](docs/medication-catalog.md).
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Name, disposal date or both were resolved. |
-| `400` | The barcode is malformed, has a wrong check digit, an invalid date or neither GTIN nor expiry date, or is longer than 512 characters. |
+| `400` | The barcode is malformed, has a wrong check digit, an invalid date or neither GTIN nor expiry date, or is longer than 2048 characters. |
 | `401` | The token is missing or invalid. |
 | `404` | The GTIN is valid but not in the catalog, and the barcode contains no date. |
 

@@ -22,11 +22,13 @@ class Medication {
     private Long id;
 
     /** Set for catalog rows, {@code null} for manually entered medications. */
-    @Column(length = 14)
+    @Column(length = 14, unique = true)
     private String gtin;
 
     @Column(nullable = false)
     private String name;
+
+    private String manufacturer;
 
     Medication(String name) {
         this.name = name;

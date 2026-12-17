@@ -49,6 +49,12 @@ app:
       secret: ${JWT_SECRET}
       issuer: med-due-backend
       expiration: ${JWT_EXPIRATION:1h}
+  catalog:
+    # Daily check for new Swissmedic data, which is published on the first day of a month.
+    enabled: ${CATALOG_IMPORT_ENABLED:true}
+    url: https://ogd.swissmedic.cloud/ogd-arzneimittel/Daten/OGD.zip
+    cron: 0 30 4 * * *
+    initial-delay: 5s
   push:
     # Spring cron expression (second minute hour day month weekday), evaluated in the zone below.
     cron: ${PUSH_CRON:0 0 8 * * *}

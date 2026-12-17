@@ -62,6 +62,7 @@ ausgeschlossen und darf nie committet werden. Vorlage ist `.env.example`.
 | `JWT_SECRET` | ja | HMAC-SHA256-Schlüssel, mindestens 32 Bytes. |
 | `JWT_EXPIRATION` | nein | Gültigkeitsdauer der Access-Tokens, Standard `1h`. |
 | `DB_URL` | nein | Vollständige JDBC-URL; überschreibt die Werte aus Host, Port und Name. |
+| `CATALOG_IMPORT_ENABLED` | nein | Import des Medikamentenkatalogs von Swissmedic, Standard `true`. |
 | `FCM_PROJECT_ID` | nein | Firebase-Projekt-ID. Leer: Push ist deaktiviert. |
 | `FCM_CREDENTIALS_FILE` | nein | Pfad zum Service-Account-Schlüssel. Leer: Application Default Credentials. |
 | `PUSH_CRON` | nein | Spring-Cron des Erinnerungs-Jobs, Standard `0 0 8 * * *`. |
