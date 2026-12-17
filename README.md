@@ -77,8 +77,8 @@ migration in
 | Table | Purpose |
 | --- | --- |
 | `users` | User accounts with a password hash or a Google account ID. |
-| `medications` | Shared medication catalog with an optional unique GTIN. |
-| `medication_user` | A user's medication entry with its disposal date and comments. |
+| `medications` | Official medication catalog, one row per GTIN. Only the Swissmedic import writes it. |
+| `medication_user` | A user's medication entry with its own name, disposal date and comments, and an optional link to the catalog. |
 | `notifications` | Scheduled disposal-date reminders for a user's medication entry. |
 | `device_tokens` | Push-notification tokens registered by users. |
 | `revoked_tokens` | IDs of access tokens revoked by logout, kept until the token has expired. |
@@ -300,18 +300,21 @@ endpoints require a Bearer token and only see the user's own entries.
 | --- | --- | --- |
 | `GET` | `/api/v1/medications` | Lists all entries. `sort` is `disposalDate` (default) or `name` (case-insensitive), `direction` is `asc` (default) or `desc`. |
 | `POST` | `/api/v1/medications` | Creates an entry and returns `201`. |
-| `PUT` | `/api/v1/medications/{id}` | Replaces name, disposal date and comments. Returns `409` if another entry for the same medication already has this disposal date. |
+| `PUT` | `/api/v1/medications/{id}` | Replaces name, disposal date and comments. Changes the catalog link only if `gtin` is sent. |
 | `DELETE` | `/api/v1/medications/{id}` | Deletes the entry and returns `204`. The client asks the user for confirmation first. |
 
 Request body (responses also contain `id`):
 
 ```json
-{ "name": "Vitamin D3", "disposalDate": "2027-12-31", "comments": "Kitchen" }
+{ "name": "Vitamin D3", "disposalDate": "2027-12-31", "comments": "Kitchen", "gtin": null }
 ```
 
 - `name`: required, not blank, at most 255 characters.
 - `disposalDate`: required, `YYYY-MM-DD`, year 1900 to 9999. Past dates are allowed.
 - `comments`: optional, at most 2000 characters.
+- `gtin`: optional, 8, 12, 13 or 14 digits. Send the `gtin` from the barcode lookup to
+  link the entry to the catalog. The response contains it with 14 digits, or `null` if
+  the catalog does not know it.
 
 A missing entry and an entry of another user return the same `404`. Invalid
 input returns `400`, and `message` names each invalid field:
@@ -325,8 +328,8 @@ input returns `400`, and `message` names each invalid field:
 }
 ```
 
-Renaming an entry never changes the shared `medications` row. The entry gets its
-own row without a GTIN instead.
+The name belongs to the entry. Creating, renaming or deleting an entry never changes
+the catalog.
 
 ## Barcode lookup
 

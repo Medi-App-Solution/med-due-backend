@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -110,6 +111,9 @@ class MedicationEntryControllerTests {
                 arguments("{\"name\":\"a\",\"disposalDate\":12}", "disposalDate: invalid value"),
                 arguments(json("a", "+10000-01-01", "c"), "disposalDate: year must be between 1900 and 9999"),
                 arguments(json("a", "1899-12-31", "c"), "disposalDate: year must be between 1900 and 9999"),
+                arguments(withGtin("a", "123"), "gtin: must have 8, 12, 13 or 14 digits"),
+                arguments(withGtin("a", "40063813339311a"), "gtin: must have 8, 12, 13 or 14 digits"),
+                arguments(withGtin("a", ""), "gtin: must have 8, 12, 13 or 14 digits"),
                 arguments("{\"name\":{},\"disposalDate\":\"2027-12-31\"}", "name: invalid value"),
                 arguments("{\"name\":", "Request body is missing or not valid JSON"),
                 arguments("", "Request body is missing or not valid JSON"));
@@ -129,7 +133,6 @@ class MedicationEntryControllerTests {
                 .andExpect(jsonPath("$.message").value(message));
 
         assertThat(entries.count()).isEqualTo(1);
-        assertThat(medications.findAll()).extracting(Medication::getName).containsExactly("Vitamin D3");
     }
 
     @Test
@@ -156,30 +159,61 @@ class MedicationEntryControllerTests {
     }
 
     @Test
-    void renameAndDeleteKeepManualMedicationWhileAnotherEntryUsesIt() throws Exception {
-        long own = idOf(create(token, BODY));
-        long sharedId = medications.findAll().getFirst().getId();
-        String otherUser = registerUser();
-        long second = insertEntry(token, sharedId, "2029-01-01");
-        insertEntry(otherUser, sharedId, "2027-03-31");
+    void manualEntriesNeverWriteToTheCatalog() throws Exception {
+        long id = idOf(create(token, BODY).andExpect(jsonPath("$.gtin").value(nullValue())));
+        update(token, id, json("Vitamin D", "2027-12-31", "x")).andExpect(status().isOk());
 
-        update(token, own, json("Vitamin D", "2027-12-31", "x")).andExpect(status().isOk());
-        mockMvc.perform(delete(BASE + "/" + second).header("Authorization", bearer(token)))
-                .andExpect(status().isNoContent());
+        assertThat(medications.count()).isZero();
+        assertThat(entries.findById(id).orElseThrow().getMedication()).isNull();
+    }
 
-        assertThat(medications.findById(sharedId).orElseThrow().getName()).isEqualTo("Vitamin D3");
+    @ParameterizedTest
+    @ValueSource(strings = {"4006381333931", "04006381333931"})
+    void gtinLinksEntryToTheCatalog(String gtin) throws Exception {
+        long catalogId = insertCatalogMedication();
+
+        long id = idOf(create(token, withGtin("My Ibu", gtin))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("My Ibu"))
+                .andExpect(jsonPath("$.gtin").value("04006381333931")));
+
+        assertThat(medications.count()).isEqualTo(1);
+        assertThat(entries.findById(id).orElseThrow().getMedication().getId()).isEqualTo(catalogId);
+        mockMvc.perform(get(BASE).header("Authorization", bearer(token)))
+                .andExpect(jsonPath("$[0].name").value("My Ibu"))
+                .andExpect(jsonPath("$[0].gtin").value("04006381333931"));
     }
 
     @Test
-    void renameAndDeleteRemoveUnusedManualMedication() throws Exception {
-        long id = idOf(create(token, BODY));
+    void updateKeepsTheLinkUnlessAnotherGtinIsSent() throws Exception {
+        insertCatalogMedication();
+        long id = idOf(create(token, withGtin("Ibu", "4006381333931")));
 
-        update(token, id, json("Vitamin D", "2027-12-31", "x")).andExpect(status().isOk());
-        assertThat(medications.findAll()).extracting(Medication::getName).containsExactly("Vitamin D");
+        update(token, id, json("Renamed", "2027-03-31", "x"))
+                .andExpect(jsonPath("$.name").value("Renamed"))
+                .andExpect(jsonPath("$.gtin").value("04006381333931"));
+        update(token, id, withGtin("Other", "4012345678901"))
+                .andExpect(jsonPath("$.gtin").value(nullValue()));
+        update(token, id, withGtin("Ibu", "4006381333931"))
+                .andExpect(jsonPath("$.gtin").value("04006381333931"));
+    }
 
-        mockMvc.perform(delete(BASE + "/" + id).header("Authorization", bearer(token)))
-                .andExpect(status().isNoContent());
-        assertThat(medications.count()).isZero();
+    @Test
+    void unknownGtinIsSavedWithoutLink() throws Exception {
+        create(token, withGtin("Import", "4012345678901"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Import"))
+                .andExpect(jsonPath("$.gtin").value(nullValue()));
+    }
+
+    @Test
+    void twoPacksOfTheSameMedicationCanHaveTheSameDate() throws Exception {
+        insertCatalogMedication();
+
+        create(token, withGtin("Ibu", "4006381333931")).andExpect(status().isCreated());
+        create(token, withGtin("Ibu", "4006381333931")).andExpect(status().isCreated());
+
+        assertThat(entries.count()).isEqualTo(2);
     }
 
     @Test
@@ -191,21 +225,6 @@ class MedicationEntryControllerTests {
                 .andExpect(status().isNoContent());
 
         assertThat(medications.existsById(catalogId)).isTrue();
-    }
-
-    @Test
-    void updateToDisposalDateOfAnotherEntryForSameMedicationIsAConflict() throws Exception {
-        long catalogId = insertCatalogMedication();
-        insertEntry(token, catalogId, "2027-03-31");
-        long id = insertEntry(token, catalogId, "2027-06-30");
-
-        update(token, id, json("Ibuprofen 400 mg", "2027-03-31", "x"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.status").value(409))
-                .andExpect(jsonPath("$.message")
-                        .value("Another entry for this medication already has this disposal date"));
-
-        assertThat(entries.findById(id).orElseThrow().getDisposalDate()).isEqualTo("2027-06-30");
     }
 
     @Test
@@ -324,6 +343,10 @@ class MedicationEntryControllerTests {
                 + "\"}";
     }
 
+    private static String withGtin(String name, String gtin) {
+        return "{\"name\":\"" + name + "\",\"disposalDate\":\"2027-03-31\",\"gtin\":\"" + gtin + "\"}";
+    }
+
     private long insertCatalogMedication() {
         jdbc.update("INSERT INTO medications (gtin, name) VALUES ('4006381333931', 'Ibuprofen 400 mg')");
         return medications.findAll().getFirst().getId();
@@ -331,7 +354,8 @@ class MedicationEntryControllerTests {
 
     private long insertEntry(String userToken, long medicationId, String disposalDate) {
         Medication medication = medications.findById(medicationId).orElseThrow();
-        return entries.save(new MedicationEntry(userIdOf(userToken), medication, LocalDate.parse(disposalDate), null))
+        return entries.save(new MedicationEntry(
+                        userIdOf(userToken), medication, medication.getName(), LocalDate.parse(disposalDate), null))
                 .getId();
     }
 

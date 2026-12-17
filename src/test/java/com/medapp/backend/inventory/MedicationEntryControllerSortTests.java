@@ -18,7 +18,7 @@ class MedicationEntryControllerSortTests {
 
     @Test
     void sortsByNameDescendingIgnoringCase() {
-        Sort.Order order = MedicationEntryController.toSort("name", "desc").getOrderFor("medication.name");
+        Sort.Order order = MedicationEntryController.toSort("name", "desc").getOrderFor("name");
 
         assertThat(order).isNotNull();
         assertThat(order.getDirection()).isEqualTo(Sort.Direction.DESC);

@@ -22,7 +22,7 @@ backend. It is the design reference for the Flyway migration in
 erDiagram
     USERS ||--o{ MEDICATION_USER : owns
     USERS ||--o{ DEVICE_TOKENS : registers
-    MEDICATIONS ||--o{ MEDICATION_USER : "is stored as"
+    MEDICATIONS |o--o{ MEDICATION_USER : "identifies"
     MEDICATION_USER ||--o{ NOTIFICATIONS : triggers
 
     USERS {
@@ -47,7 +47,8 @@ erDiagram
     MEDICATION_USER {
         bigint id PK
         bigint user_id FK
-        bigint medication_id FK
+        bigint medication_id FK "nullable"
+        varchar name
         date disposal_date
         text comments
         timestamptz created_at
@@ -104,14 +105,14 @@ Each account must have a password hash or a Google account identifier.
 
 ### `medications`
 
-Shared catalog of medication master data. Medication attributes are stored only
-here, never duplicated in user-specific tables.
+Official medication catalog, shared by all users. It contains no data entered by
+users.
 
 | Column | Type | Constraints | Description |
 | --- | --- | --- | --- |
 | `id` | `BIGINT` | primary key, identity | Surrogate medication ID. |
-| `gtin` | `VARCHAR(14)` | nullable, unique when present, format check | GTIN/EAN barcode as a digit string. Manual entries may leave it empty. |
-| `name` | `VARCHAR(255)` | not null, non-blank | Medication name. |
+| `gtin` | `VARCHAR(14)` | not null, unique, format check | GTIN/EAN barcode as a digit string. |
+| `name` | `VARCHAR(255)` | not null, non-blank | Official name. |
 | `manufacturer` | `VARCHAR(255)` | nullable | Manufacturer, when known. |
 | `active_ingredient` | `VARCHAR(255)` | nullable | Active ingredient, when known. |
 | `created_at` | `TIMESTAMPTZ` | not null, default `now()` | Creation timestamp. |
@@ -119,34 +120,32 @@ here, never duplicated in user-specific tables.
 
 Constraints and indexes:
 
-- `medications_gtin_format` — allows `NULL` or 8, 12, 13 or 14 digits.
-- `medications_gtin_unique_idx` — partial unique index on `gtin` where it is not
-  `NULL`.
+- `medications_gtin_format` — allows 8, 12, 13 or 14 digits.
+- `medications_gtin_unique_idx` — unique index on `gtin`.
 - `medications_name_lower_idx` — supports case-insensitive name searches.
 
 GTIN values are stored as text so leading zeros are preserved. The join table
 stores `medication_id`, not the GTIN; the GTIN is obtained by joining
-`medications`. This avoids storing the same GTIN in two tables and keeps manual
-medications without a GTIN possible.
+`medications`. This avoids storing the same GTIN in two tables.
 
-Rows with a GTIN are imported from Swissmedic, see
-[medication-catalog.md](medication-catalog.md). Only this import changes them. Rows
-can be shared between users, so when a user renames an entry, the entry is linked to a
-new row without a GTIN. Rows
-without a GTIN are deleted with the last entry that uses them; rows with a GTIN
-always stay.
+The rows are imported from Swissmedic, see
+[medication-catalog.md](medication-catalog.md). Only this import changes them, and it
+never deletes any.
 
 ### `medication_user`
 
-Connects a user to a medication in the catalog and stores the user-specific
-inventory data for that medication. It resolves the many-to-many relationship
-between users and medications.
+A pack in the user's inventory. It has its own name, because users can enter
+medications that are not in the catalog and can change the name of a scanned one.
+Until migration
+[`V5__separate_catalog_and_entries.sql`](../src/main/resources/db/migration/V5__separate_catalog_and_entries.sql)
+each entry added a row without a GTIN to `medications` instead.
 
 | Column | Type | Constraints | Description |
 | --- | --- | --- | --- |
 | `id` | `BIGINT` | primary key, identity | Surrogate inventory-entry ID. |
 | `user_id` | `BIGINT` | not null, FK → `users.id`, cascade delete | Owner of the entry. |
-| `medication_id` | `BIGINT` | not null, FK → `medications.id`, restrict delete | Referenced catalog medication. |
+| `medication_id` | `BIGINT` | nullable, FK → `medications.id`, restrict delete | Catalog medication, set when the entry was created with a known GTIN. |
+| `name` | `VARCHAR(255)` | not null, non-blank | Name chosen by the user. |
 | `disposal_date` | `DATE` | not null | Date on which this entry should be disposed of. |
 | `comments` | `TEXT` | nullable | Optional user comments for this entry. The API accepts at most 2000 characters. |
 | `created_at` | `TIMESTAMPTZ` | not null, default `now()` | Creation timestamp. |
@@ -154,14 +153,12 @@ between users and medications.
 
 Constraints and indexes:
 
-- `medication_user_unique_entry` — unique on
-  `(user_id, medication_id, disposal_date)`.
 - `medication_user_user_disposal_idx` — supports listing and sorting a user's
   inventory by disposal date.
 - `medication_user_medication_idx` — supports lookups by medication.
 
-Multiple users can reference the same medication. A user can reference the same
-medication multiple times when the disposal dates differ.
+Multiple users can reference the same medication. A user can have several packs of the
+same medication, also with the same disposal date.
 
 ### `notifications`
 
@@ -245,7 +242,7 @@ has no `user_id`, because a token is looked up only by its ID.
 | Relationship | Cardinality | Implementation |
 | --- | --- | --- |
 | user → inventory entries | 1:n | `medication_user.user_id → users.id` |
-| medication → inventory entries | 1:n | `medication_user.medication_id → medications.id` |
+| medication → inventory entries | 0..1:n | `medication_user.medication_id → medications.id` |
 | user ↔ medication | n:m | resolved by `medication_user` |
 | inventory entry → notifications | 1:n | `notifications.medication_user_id → medication_user.id` |
 | user → device tokens | 1:n | `device_tokens.user_id → users.id` |

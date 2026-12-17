@@ -10,10 +10,7 @@ import org.springframework.data.jpa.repository.Lock;
 
 interface MedicationEntryRepository extends JpaRepository<MedicationEntry, Long> {
 
-    /**
-     * Locks the entry so that concurrent changes run one after the other. The medication is loaded separately: in a
-     * joined query PostgreSQL would find no row if a concurrent rename replaced the medication.
-     */
+    /** Locks the entry so that concurrent changes run one after the other. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<MedicationEntry> findByIdAndUserId(Long id, Long userId);
 

@@ -18,8 +18,8 @@ VALUES
     ('5901234123457', 'Amoxicillin 500 mg', 'Demo Pharma', 'Amoxicillin')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO medication_user (user_id, medication_id, disposal_date, comments)
-SELECT users.id, medications.id, seed.disposal_date, seed.comments
+INSERT INTO medication_user (user_id, medication_id, name, disposal_date, comments)
+SELECT users.id, medications.id, medications.name, seed.disposal_date, seed.comments
 FROM (
     VALUES
         ('4006381333931', DATE '2027-03-31', 'Keep in the original packaging'),
@@ -28,7 +28,13 @@ FROM (
 ) AS seed(gtin, disposal_date, comments)
 JOIN medications ON medications.gtin = seed.gtin
 JOIN users ON lower(users.email) = lower('demo@med-due.local')
-ON CONFLICT (user_id, medication_id, disposal_date) DO NOTHING;
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM medication_user
+    WHERE medication_user.user_id = users.id
+      AND medication_user.medication_id = medications.id
+      AND medication_user.disposal_date = seed.disposal_date
+);
 
 INSERT INTO notifications (medication_user_id, type, scheduled_for)
 SELECT medication_user.id, 'DISPOSAL_REMINDER', medication_user.disposal_date

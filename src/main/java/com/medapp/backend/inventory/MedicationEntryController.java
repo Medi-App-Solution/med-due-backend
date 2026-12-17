@@ -71,7 +71,7 @@ class MedicationEntryController {
         };
         Sort.Order order = switch (sort) {
             case "disposalDate" -> new Sort.Order(dir, "disposalDate");
-            case "name" -> new Sort.Order(dir, "medication.name").ignoreCase();
+            case "name" -> new Sort.Order(dir, "name").ignoreCase();
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "sort: must be disposalDate or name");
         };
         return Sort.by(order, Sort.Order.asc("id"));

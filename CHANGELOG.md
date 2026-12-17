@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `medications` contains only the official catalog. Medication entries store their own
+  name and link to the catalog with the new optional `gtin` field, which is also
+  returned. Flyway V5 moves existing data. Two packs of the same medication can have
+  the same disposal date, so `PUT /api/v1/medications/{id}` no longer returns `409`.
 - Swagger UI at `/swagger-ui.html` and the OpenAPI description at `/v3/api-docs`,
   for local development. Off unless `SWAGGER_ENABLED=true`.
 - The medication catalog is filled automatically with all medicines authorised in
@@ -17,11 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the token expires. Tokens issued before this version have no ID and are rejected
   with `401`, so users have to sign in again once.
 - Renaming a medication entry no longer renames the shared catalog medication for
-  other users. Manually entered medications are removed with their last entry.
+  other users.
 - Medication entries reject NUL characters, names made only of Unicode spaces,
   disposal dates outside the years 1900 to 9999 and comments over 2000
-  characters with `400`. A duplicate disposal date for the same medication
-  returns `409`.
+  characters with `400`.
 - Malformed JSON, invalid field values, non-numeric IDs and invalid sort
   parameters return the common JSON error with a helpful message. It names the
   field when one is known.
