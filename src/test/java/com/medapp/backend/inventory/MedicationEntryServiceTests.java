@@ -33,6 +33,7 @@ class MedicationEntryServiceTests {
         service = new MedicationEntryService(entries, medications);
         when(medications.save(any(Medication.class))).thenAnswer(call -> call.getArgument(0));
         when(entries.save(any(MedicationEntry.class))).thenAnswer(call -> call.getArgument(0));
+        when(entries.saveAndFlush(any(MedicationEntry.class))).thenAnswer(call -> call.getArgument(0));
     }
 
     @Test
@@ -69,6 +70,31 @@ class MedicationEntryServiceTests {
         assertThat(existing.getDisposalDate()).isEqualTo(newDate);
         assertThat(existing.getComments()).isEqualTo("fridge");
         assertThat(response.name()).isEqualTo("Vitamin D");
+    }
+
+    @Test
+    void updateNeverRenamesTheSharedMedication() {
+        MedicationEntry existing = entry("Vitamin D3");
+        Medication shared = existing.getMedication();
+        when(entries.findByIdAndUserId(5L, USER_ID)).thenReturn(Optional.of(existing));
+
+        service.update(USER_ID, 5L, new MedicationEntryRequest("Vitamin D", DATE, null));
+
+        assertThat(shared.getName()).isEqualTo("Vitamin D3");
+        assertThat(existing.getMedication()).isNotSameAs(shared);
+    }
+
+    @Test
+    void updateWithSameNameKeepsTheMedication() {
+        MedicationEntry existing = entry("Vitamin D3");
+        Medication medication = existing.getMedication();
+        when(entries.findByIdAndUserId(5L, USER_ID)).thenReturn(Optional.of(existing));
+
+        service.update(USER_ID, 5L, new MedicationEntryRequest("Vitamin D3", DATE.plusDays(1), null));
+
+        assertThat(existing.getMedication()).isSameAs(medication);
+        verify(medications, never()).save(any());
+        verify(medications, never()).deleteIfUnused(any());
     }
 
     @Test

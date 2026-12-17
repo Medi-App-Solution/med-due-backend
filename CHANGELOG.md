@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Renaming a medication entry no longer renames the shared catalog medication for
+  other users. Manually entered medications are removed with their last entry.
+- Medication entries reject NUL characters, names made only of Unicode spaces,
+  disposal dates outside the years 1900 to 9999 and comments over 2000
+  characters with `400`. A duplicate disposal date for the same medication
+  returns `409`.
+- Malformed JSON, invalid field values, non-numeric IDs and invalid sort
+  parameters return the common JSON error with a helpful message. It names the
+  field when one is known.
 - Local automation via `Makefile` for lint, formatting, build, unit and
   integration tests, database lifecycle, application start and container build.
 - `scripts/setup-env.sh` creates `.env` with generated database passwords and

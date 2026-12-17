@@ -123,6 +123,11 @@ stores `medication_id`, not the GTIN; the GTIN is obtained by joining
 `medications`. This avoids storing the same GTIN in two tables and keeps manual
 medications without a GTIN possible.
 
+Rows can be shared between users, so the application never renames them. When a
+user renames an entry, the entry is linked to a new row without a GTIN. Rows
+without a GTIN are deleted with the last entry that uses them; rows with a GTIN
+always stay.
+
 ### `medication_user`
 
 Connects a user to a medication in the catalog and stores the user-specific
@@ -135,7 +140,7 @@ between users and medications.
 | `user_id` | `BIGINT` | not null, FK → `users.id`, cascade delete | Owner of the entry. |
 | `medication_id` | `BIGINT` | not null, FK → `medications.id`, restrict delete | Referenced catalog medication. |
 | `disposal_date` | `DATE` | not null | Date on which this entry should be disposed of. |
-| `comments` | `TEXT` | nullable | Optional user comments for this entry. |
+| `comments` | `TEXT` | nullable | Optional user comments for this entry. The API accepts at most 2000 characters. |
 | `created_at` | `TIMESTAMPTZ` | not null, default `now()` | Creation timestamp. |
 | `updated_at` | `TIMESTAMPTZ` | not null, default `now()` | Last update timestamp, maintained by trigger. |
 

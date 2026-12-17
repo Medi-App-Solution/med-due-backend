@@ -26,6 +26,8 @@ modules are still built and deployed as a single application.
 ├──────────────────────────────────────────────────────────────┤
 │  auth        registration, login and JWT security (/api/auth)│
 ├──────────────────────────────────────────────────────────────┤
+│  inventory   medication entries (/api/v1/medications)        │
+├──────────────────────────────────────────────────────────────┤
 │  shared      cross-cutting infrastructure (OPEN module)      │
 │              e.g. global exception handling                  │
 └──────────────────────────────────────────────────────────────┘
@@ -258,3 +260,40 @@ as `serverClientId`. The client sends `account.authentication.idToken` to
 `GET /api/auth/me` and other protected endpoints. The server identifies returning
 Google users by Google's `sub` claim. Existing accounts with the same email
 address require their original sign-in method.
+
+## Medication entries
+
+The `inventory` module manages the medications of the authenticated user. All
+endpoints require a Bearer token and only see the user's own entries.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/api/v1/medications` | Lists all entries. `sort` is `disposalDate` (default) or `name` (case-insensitive), `direction` is `asc` (default) or `desc`. |
+| `POST` | `/api/v1/medications` | Creates an entry and returns `201`. |
+| `PUT` | `/api/v1/medications/{id}` | Replaces name, disposal date and comments. Returns `409` if another entry for the same medication already has this disposal date. |
+| `DELETE` | `/api/v1/medications/{id}` | Deletes the entry and returns `204`. The client asks the user for confirmation first. |
+
+Request body (responses also contain `id`):
+
+```json
+{ "name": "Vitamin D3", "disposalDate": "2027-12-31", "comments": "Kitchen" }
+```
+
+- `name`: required, not blank, at most 255 characters.
+- `disposalDate`: required, `YYYY-MM-DD`, year 1900 to 9999. Past dates are allowed.
+- `comments`: optional, at most 2000 characters.
+
+A missing entry and an entry of another user return the same `404`. Invalid
+input returns `400`, and `message` names each invalid field:
+
+```json
+{
+  "timestamp": "2026-12-17T12:00:00Z",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "disposalDate: must not be null, name: must not be blank"
+}
+```
+
+Renaming an entry never changes the shared `medications` row. The entry gets its
+own row without a GTIN instead.
