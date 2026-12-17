@@ -67,12 +67,12 @@ class MedicationEntryController {
         Sort.Direction dir = switch (direction) {
             case "asc" -> Sort.Direction.ASC;
             case "desc" -> Sort.Direction.DESC;
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "direction must be asc or desc");
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "direction: must be asc or desc");
         };
         Sort.Order order = switch (sort) {
             case "disposalDate" -> new Sort.Order(dir, "disposalDate");
             case "name" -> new Sort.Order(dir, "medication.name").ignoreCase();
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "sort must be disposalDate or name");
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "sort: must be disposalDate or name");
         };
         return Sort.by(order, Sort.Order.asc("id"));
     }

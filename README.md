@@ -24,10 +24,14 @@ modules are still built and deployed as a single application.
 ┌──────────────────────────────────────────────────────────────┐
 │  home        application info endpoint (/api/v1/info)        │
 ├──────────────────────────────────────────────────────────────┤
-│  auth        registration, login and JWT security (/api/auth)│
+│  auth        registration, login, logout, JWTs (/api/auth)   │
 ├──────────────────────────────────────────────────────────────┤
-│  notification  device tokens (/api/v1/device-tokens) and the  │
-│              daily disposal reminder; uses inventory         │
+│  inventory   medication entries (/api/v1/medications)        │
+├──────────────────────────────────────────────────────────────┤
+│  barcode     scanned barcode lookup (/api/v1/barcodes)       │
+├──────────────────────────────────────────────────────────────┤
+│  notification  push device tokens (/api/v1/device-tokens)    │
+│              and the daily disposal reminder                 │
 ├──────────────────────────────────────────────────────────────┤
 │  shared      cross-cutting infrastructure (OPEN module)      │
 │              e.g. global exception handling                  │
@@ -75,6 +79,7 @@ migration in
 | `medication_user` | A user's medication entry with its disposal date and comments. |
 | `notifications` | Scheduled disposal-date reminders for a user's medication entry. |
 | `device_tokens` | Push-notification tokens registered by users. |
+| `revoked_tokens` | IDs of access tokens revoked by logout, kept until the token has expired. |
 
 The connection table is named `medication_user` (the `stock` table mentioned in
 issue #10). Flyway owns the schema; Hibernate only validates JPA mappings.
@@ -233,7 +238,8 @@ lifetime, default `1h`).
 ## Authentication
 
 The `auth` module issues stateless JWT access tokens (HS256) and validates them
-with Spring Security's OAuth2 resource server (signature, expiry and issuer).
+with Spring Security's OAuth2 resource server (signature, expiry, issuer and
+revocation).
 Passwords are stored as BCrypt hashes in `users.password_hash`; emails are
 normalized to lowercase.
 
@@ -242,6 +248,7 @@ normalized to lowercase.
 | `POST` | `/api/auth/register` | public | Creates a user (`{"email", "password"}`, password 8–72 characters and max. 72 bytes) and returns a token. `409` if the email exists. |
 | `POST` | `/api/auth/login` | public | Returns a token for valid credentials, otherwise `401`. |
 | `POST` | `/api/auth/google` | public | Exchanges a Google ID token (`{"idToken": "…"}`) for a MedDue token. Creates the account on first sign-in and returns `200`. Returns `401` for invalid tokens, `409` for an existing email on another account and `503` if Google sign-in is unavailable. |
+| `POST` | `/api/auth/logout` | Bearer | Revokes the token used for the request and returns `204`. That token then gets `401` everywhere, including a second logout. Other tokens of the user stay valid. |
 | `GET` | `/api/auth/me` | Bearer | Returns `id` and `email` of the authenticated user. |
 
 Token response:
@@ -262,6 +269,93 @@ as `serverClientId`. The client sends `account.authentication.idToken` to
 Google users by Google's `sub` claim. Existing accounts with the same email
 address require their original sign-in method.
 
+### Logout
+
+Every token has a unique ID (`jti`). Logout stores this ID and the expiry in
+`revoked_tokens`, never the token itself, and every authenticated request checks
+it. Each logout also deletes IDs whose token expired more than 60 seconds ago,
+the clock skew that token validation tolerates.
+
+Tokens without a `jti` were issued before logout existed. They cannot be revoked
+and are rejected with `401`, so users have to sign in once after this version is
+deployed.
+
+## Medication entries
+
+The `inventory` module manages the medications of the authenticated user. All
+endpoints require a Bearer token and only see the user's own entries.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/api/v1/medications` | Lists all entries. `sort` is `disposalDate` (default) or `name` (case-insensitive), `direction` is `asc` (default) or `desc`. |
+| `POST` | `/api/v1/medications` | Creates an entry and returns `201`. |
+| `PUT` | `/api/v1/medications/{id}` | Replaces name, disposal date and comments. Returns `409` if another entry for the same medication already has this disposal date. |
+| `DELETE` | `/api/v1/medications/{id}` | Deletes the entry and returns `204`. The client asks the user for confirmation first. |
+
+Request body (responses also contain `id`):
+
+```json
+{ "name": "Vitamin D3", "disposalDate": "2027-12-31", "comments": "Kitchen" }
+```
+
+- `name`: required, not blank, at most 255 characters.
+- `disposalDate`: required, `YYYY-MM-DD`, year 1900 to 9999. Past dates are allowed.
+- `comments`: optional, at most 2000 characters.
+
+A missing entry and an entry of another user return the same `404`. Invalid
+input returns `400`, and `message` names each invalid field:
+
+```json
+{
+  "timestamp": "2026-12-17T12:00:00Z",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "disposalDate: must not be null, name: must not be blank"
+}
+```
+
+Renaming an entry never changes the shared `medications` row. The entry gets its
+own row without a GTIN instead.
+
+## Barcode lookup
+
+`POST /api/v1/barcodes/lookup` (Bearer token required) decodes a scanned barcode
+and returns the medication name and disposal date. Send the scanner output
+unchanged as a JSON string; the group separator is escaped as `\u001d`:
+
+```json
+{ "barcode": "]d201076801234567811727033110ABC\u001d21SN42" }
+```
+
+```json
+{
+  "gtin": "07680123456781",
+  "name": "Dafalgan 500 mg",
+  "disposalDate": "2027-03-31",
+  "batch": "ABC",
+  "serial": "SN42"
+}
+```
+
+- Supported: GS1 element strings (DataMatrix, GS1-128, QR Code, DataBar), with or
+  without symbology identifier and in the printed form `(01)…(17)…`, as well as
+  plain EAN-8, UPC-A, EAN-13 and GTIN-14 numbers. UPC-E and GS1 Digital Link are
+  not supported.
+- `gtin` always has 14 digits. Values that cannot be resolved are `null`. Plain
+  EAN/UPC numbers contain no date.
+- `disposalDate` is the expiry date (AI 17). Day `00` means the last day of the
+  month.
+- `name` comes from the `medications` catalog. The lookup never writes to it.
+
+| Status | Meaning |
+| --- | --- |
+| `200` | Name, disposal date or both were resolved. |
+| `400` | The barcode is malformed, has a wrong check digit, an invalid date or neither GTIN nor expiry date, or is longer than 512 characters. |
+| `401` | The token is missing or invalid. |
+| `404` | The GTIN is valid but not in the catalog, and the barcode contains no date. |
+
+Errors contain a readable `message`.
+
 ## Push notifications
 
 The `notification` module stores the devices of a user and sends a push message
@@ -273,8 +367,8 @@ when a medication entry reaches its disposal date.
 | `DELETE` | `/api/v1/device-tokens/{id}` | Bearer | Removes a token of the caller with `204`, otherwise `404`. |
 
 The app registers its token after every login and whenever FCM issues a new one.
-It keeps the returned `id` and calls `DELETE` at logout, before it discards the
-access token.
+It keeps the returned `id` and calls `DELETE` before `POST /api/auth/logout`,
+which revokes the access token.
 
 The job runs daily at 08:00 in `Europe/Zurich`:
 

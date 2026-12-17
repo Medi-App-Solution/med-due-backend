@@ -11,6 +11,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,6 +45,11 @@ class DeviceTokenControllerTests {
     void setUp() throws Exception {
         devices.deleteAll();
         user = registerUser();
+    }
+
+    @AfterEach
+    void removeDevices() {
+        devices.deleteAll();
     }
 
     @Test

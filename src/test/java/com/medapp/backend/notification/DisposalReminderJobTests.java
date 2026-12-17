@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,7 +74,9 @@ class DisposalReminderJobTests {
         }
     }
 
+    // All test classes share one H2 database, so leave nothing behind.
     @BeforeEach
+    @AfterEach
     void cleanDatabase() {
         for (String table : List.of("notifications", "device_tokens", "medication_user", "medications", "users")) {
             jdbc.sql("DELETE FROM " + table).update();

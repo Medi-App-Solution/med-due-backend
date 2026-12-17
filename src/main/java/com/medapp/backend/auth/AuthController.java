@@ -18,10 +18,12 @@ class AuthController {
 
     private final AuthService authService;
     private final GoogleAuthService googleAuthService;
+    private final JwtService jwtService;
 
-    AuthController(AuthService authService, GoogleAuthService googleAuthService) {
+    AuthController(AuthService authService, GoogleAuthService googleAuthService, JwtService jwtService) {
         this.authService = authService;
         this.googleAuthService = googleAuthService;
+        this.jwtService = jwtService;
     }
 
     @PostMapping("/register")
@@ -38,6 +40,12 @@ class AuthController {
     @PostMapping("/google")
     AuthResponse google(@Valid @RequestBody GoogleLoginRequest request) {
         return googleAuthService.login(request.idToken());
+    }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void logout(@AuthenticationPrincipal Jwt jwt) {
+        jwtService.revoke(jwt);
     }
 
     @GetMapping("/me")

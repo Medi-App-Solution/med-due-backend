@@ -11,10 +11,15 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-@SpringBootTest(properties = "app.push.cron=* * * * * *")
+/** Uses its own database and closes the context, so that the job does not keep running beside other tests. */
+@SpringBootTest(
+        properties = {"app.push.cron=* * * * * *", "spring.datasource.url=jdbc:h2:mem:reminder_schedule;MODE=PostgreSQL"
+        })
+@DirtiesContext
 @ActiveProfiles("test")
 class DisposalReminderScheduleTests {
 

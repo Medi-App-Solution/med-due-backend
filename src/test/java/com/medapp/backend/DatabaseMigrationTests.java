@@ -46,7 +46,8 @@ class DatabaseMigrationTests {
     void appliesMigrationsAndCreatesTables() {
         assertEquals("4", flyway.info().current().getVersion().getVersion());
 
-        List<String> tables = List.of("users", "medications", "medication_user", "notifications", "device_tokens");
+        List<String> tables =
+                List.of("users", "medications", "medication_user", "notifications", "device_tokens", "revoked_tokens");
 
         for (String table : tables) {
             assertTrue(tableExists(table), () -> "Missing table: " + table);
