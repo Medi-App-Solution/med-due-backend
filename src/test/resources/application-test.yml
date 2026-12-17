@@ -14,3 +14,7 @@ app:
   security:
     jwt:
       secret: test-secret-for-jwt-signing-at-least-32-bytes
+  push:
+    cron: "-"
+    fcm:
+      project-id: ""

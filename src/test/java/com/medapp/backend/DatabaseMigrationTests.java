@@ -44,7 +44,7 @@ class DatabaseMigrationTests {
 
     @Test
     void appliesMigrationsAndCreatesTables() {
-        assertEquals("3", flyway.info().current().getVersion().getVersion());
+        assertEquals("4", flyway.info().current().getVersion().getVersion());
 
         List<String> tables =
                 List.of("users", "medications", "medication_user", "notifications", "device_tokens", "revoked_tokens");
