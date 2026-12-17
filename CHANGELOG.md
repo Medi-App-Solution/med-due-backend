@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Malformed JSON, invalid field values, non-numeric IDs and invalid sort
   parameters return the common JSON error with a helpful message. It names the
   field when one is known.
+- `POST /api/v1/barcodes/lookup` decodes scanned GS1, EAN and UPC barcodes and
+  returns GTIN, medication name, disposal date, batch and serial number.
 - Local automation via `Makefile` for lint, formatting, build, unit and
   integration tests, database lifecycle, application start and container build.
 - `scripts/setup-env.sh` creates `.env` with generated database passwords and

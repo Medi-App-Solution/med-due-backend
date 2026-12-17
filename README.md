@@ -28,6 +28,8 @@ modules are still built and deployed as a single application.
 ├──────────────────────────────────────────────────────────────┤
 │  inventory   medication entries (/api/v1/medications)        │
 ├──────────────────────────────────────────────────────────────┤
+│  barcode     scanned barcode lookup (/api/v1/barcodes)       │
+├──────────────────────────────────────────────────────────────┤
 │  shared      cross-cutting infrastructure (OPEN module)      │
 │              e.g. global exception handling                  │
 └──────────────────────────────────────────────────────────────┘
@@ -311,3 +313,42 @@ input returns `400`, and `message` names each invalid field:
 
 Renaming an entry never changes the shared `medications` row. The entry gets its
 own row without a GTIN instead.
+
+## Barcode lookup
+
+`POST /api/v1/barcodes/lookup` (Bearer token required) decodes a scanned barcode
+and returns the medication name and disposal date. Send the scanner output
+unchanged as a JSON string; the group separator is escaped as `\u001d`:
+
+```json
+{ "barcode": "]d201076801234567811727033110ABC\u001d21SN42" }
+```
+
+```json
+{
+  "gtin": "07680123456781",
+  "name": "Dafalgan 500 mg",
+  "disposalDate": "2027-03-31",
+  "batch": "ABC",
+  "serial": "SN42"
+}
+```
+
+- Supported: GS1 element strings (DataMatrix, GS1-128, QR Code, DataBar), with or
+  without symbology identifier and in the printed form `(01)…(17)…`, as well as
+  plain EAN-8, UPC-A, EAN-13 and GTIN-14 numbers. UPC-E and GS1 Digital Link are
+  not supported.
+- `gtin` always has 14 digits. Values that cannot be resolved are `null`. Plain
+  EAN/UPC numbers contain no date.
+- `disposalDate` is the expiry date (AI 17). Day `00` means the last day of the
+  month.
+- `name` comes from the `medications` catalog. The lookup never writes to it.
+
+| Status | Meaning |
+| --- | --- |
+| `200` | Name, disposal date or both were resolved. |
+| `400` | The barcode is malformed, has a wrong check digit, an invalid date or neither GTIN nor expiry date, or is longer than 512 characters. |
+| `401` | The token is missing or invalid. |
+| `404` | The GTIN is valid but not in the catalog, and the barcode contains no date. |
+
+Errors contain a readable `message`.

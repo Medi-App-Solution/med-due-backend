@@ -1,5 +1,7 @@
 package com.medapp.backend.inventory;
 
+import java.util.Collection;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -15,4 +17,6 @@ interface MedicationRepository extends JpaRepository<Medication, Long> {
               and not exists (select 1 from MedicationEntry e where e.medication = m)
             """)
     void deleteIfUnused(Long id);
+
+    Optional<Medication> findFirstByGtinInOrderById(Collection<String> gtins);
 }
