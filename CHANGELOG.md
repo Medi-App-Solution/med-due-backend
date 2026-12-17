@@ -23,8 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Malformed JSON, invalid field values, non-numeric IDs and invalid sort
   parameters return the common JSON error with a helpful message. It names the
   field when one is known.
-- `POST /api/v1/barcodes/lookup` decodes scanned GS1, EAN and UPC barcodes and
-  returns GTIN, medication name, disposal date, batch and serial number.
+- `POST /api/v1/barcodes/lookup` decodes scanned GS1, EAN and UPC barcodes and QR
+  codes with a GS1 Digital Link. It returns GTIN, medication name, disposal date,
+  batch and serial number.
 - Push notifications for disposal dates: `PUT` and `DELETE /api/v1/device-tokens`
   manage the FCM tokens of a user, and a daily job sends a reminder on the
   disposal date. Configured with `FCM_PROJECT_ID` and `FCM_CREDENTIALS_FILE`.

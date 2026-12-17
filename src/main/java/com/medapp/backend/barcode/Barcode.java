@@ -1,15 +1,19 @@
 package com.medapp.backend.barcode;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Content of a scanned EAN/UPC/GTIN number or GS1 element string. At least {@code gtin} or {@code disposalDate} is set.
+ * Content of a scanned EAN/UPC/GTIN number, GS1 element string or GS1 Digital Link. At least {@code gtin} or
+ * {@code disposalDate} is set.
  *
  * @param gtin GTIN padded to 14 digits, as in GS1 element strings
  */
@@ -22,7 +26,11 @@ record Barcode(String gtin, LocalDate disposalDate, String batch, String serial)
     private static final String AI_BATCH = "10";
     private static final String AI_EXPIRY = "17";
     private static final String AI_SERIAL = "21";
-    private static final Set<String> USED_AIS = Set.of(AI_GTIN, AI_BATCH, AI_EXPIRY, AI_SERIAL);
+
+    /** Expiry date and time (YYMMDDHHMM), used for medicines with a short life. */
+    private static final String AI_EXPIRY_TIME = "7003";
+
+    private static final Set<String> USED_AIS = Set.of(AI_GTIN, AI_BATCH, AI_EXPIRY, AI_SERIAL, AI_EXPIRY_TIME);
 
     /**
      * Element lengths including the application identifier (AI), by the first two AI digits. GS1 General Specifications,
@@ -55,6 +63,7 @@ record Barcode(String gtin, LocalDate disposalDate, String batch, String serial)
     private static final Pattern SYMBOLOGY_ID = Pattern.compile("^][A-Za-z][0-9A-Za-z]");
     private static final Set<String> GS1_SYMBOLOGY_IDS = Set.of("]C1", "]e0", "]d2", "]Q3", "]J1");
     private static final Pattern PLAIN_GTIN = Pattern.compile("\\d{8}|\\d{12,14}");
+    private static final Pattern LINK = Pattern.compile("^https?://[^/?#]+", Pattern.CASE_INSENSITIVE);
     private static final Pattern BRACKETED_AI = Pattern.compile("\\((\\d{2,4})\\)");
 
     /** Up to 20 characters of the GS1 character set 82. */
@@ -70,6 +79,10 @@ record Barcode(String gtin, LocalDate disposalDate, String batch, String serial)
         if (!gs1 && PLAIN_GTIN.matcher(data).matches()) {
             return new Barcode(toGtin14(data), null, null, null);
         }
+        Matcher link = LINK.matcher(data);
+        if (link.lookingAt()) {
+            return fromElements(readLink(data.substring(link.end())), currentYear);
+        }
         if (data.startsWith("(")) {
             data = BRACKETED_AI.matcher(data.replace(" ", "")).replaceAll(GS + "$1");
         }
@@ -78,7 +91,8 @@ record Barcode(String gtin, LocalDate disposalDate, String batch, String serial)
 
     private static Barcode fromElements(Map<String, String> elements, int currentYear) {
         String gtin = elements.get(AI_GTIN);
-        String expiry = elements.get(AI_EXPIRY);
+        String expiry =
+                elements.containsKey(AI_EXPIRY) ? elements.get(AI_EXPIRY) : expiryDay(elements.get(AI_EXPIRY_TIME));
         if (gtin == null && expiry == null) {
             throw new InvalidBarcodeException("Barcode contains neither a GTIN nor an expiry date");
         }
@@ -102,15 +116,78 @@ record Barcode(String gtin, LocalDate disposalDate, String batch, String serial)
             if (value.indexOf(GS) >= 0) {
                 throw malformed();
             }
-            if (USED_AIS.contains(ai)) {
-                String previous = elements.putIfAbsent(ai, value);
-                if (previous != null && !previous.equals(value)) {
-                    throw new InvalidBarcodeException("Barcode contains conflicting values for AI " + ai);
-                }
+            if (data.startsWith(AI_EXPIRY_TIME, start)) {
+                put(elements, AI_EXPIRY_TIME, data.substring(start + AI_EXPIRY_TIME.length(), end));
+            } else {
+                put(elements, ai, value);
             }
             start = skipSeparator(data, end);
         }
         return elements;
+    }
+
+    private static void put(Map<String, String> elements, String ai, String value) {
+        if (!USED_AIS.contains(ai)) {
+            return;
+        }
+        String previous = elements.putIfAbsent(ai, value);
+        if (previous != null && !previous.equals(value)) {
+            throw new InvalidBarcodeException("Barcode contains conflicting values for AI " + ai);
+        }
+    }
+
+    /**
+     * Reads a GS1 Digital Link, for example {@code https://id.gs1.org/01/07680551380016/10/ABC?17=270331}. Any domain
+     * and any path before {@code /01/} are allowed. The link is only read, never opened.
+     *
+     * @param link everything after the domain
+     */
+    private static Map<String, String> readLink(String link) {
+        String[] pathAndQuery = link.split("#", 2)[0].split("\\?", 2);
+        String[] path = pathAndQuery[0].split("/");
+        Map<String, String> elements = new HashMap<>();
+        for (int i = gtinPosition(path); i + 1 < path.length; i += 2) {
+            put(elements, path[i], decode(path[i + 1]));
+        }
+        if (pathAndQuery.length > 1) {
+            for (String parameter : pathAndQuery[1].split("[&;]")) {
+                String[] keyAndValue = parameter.split("=", 2);
+                if (keyAndValue.length > 1) {
+                    put(elements, keyAndValue[0], decode(keyAndValue[1]));
+                }
+            }
+        }
+        return elements;
+    }
+
+    private static int gtinPosition(String[] path) {
+        for (int i = 0; i + 1 < path.length; i++) {
+            if (AI_GTIN.equals(path[i]) && PLAIN_GTIN.matcher(path[i + 1]).matches()) {
+                return i;
+            }
+        }
+        throw new InvalidBarcodeException(
+                "This QR code is only a web link without medicine data. Scan the other code on the package");
+    }
+
+    private static String decode(String value) {
+        try {
+            // URLDecoder would turn a plus sign into a space.
+            return URLDecoder.decode(value.replace("+", "%2B"), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException _) {
+            throw malformed();
+        }
+    }
+
+    /** Cuts the time off. */
+    private static String expiryDay(String expiryTime) {
+        if (expiryTime == null) {
+            return null;
+        }
+        if (!expiryTime.matches("\\d{10}")) {
+            throw invalidDate();
+        }
+        return expiryTime.substring(0, 6);
     }
 
     private static int elementEnd(String data, int start, String ai) {
@@ -179,6 +256,6 @@ record Barcode(String gtin, LocalDate disposalDate, String batch, String serial)
     }
 
     private static InvalidBarcodeException invalidDate() {
-        return new InvalidBarcodeException("Barcode contains an invalid expiry date (AI 17)");
+        return new InvalidBarcodeException("Barcode contains an invalid expiry date");
     }
 }
