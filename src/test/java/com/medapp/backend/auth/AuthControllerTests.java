@@ -13,6 +13,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,9 +22,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
@@ -46,12 +50,25 @@ class AuthControllerTests {
     @Autowired
     private JwtEncoder jwtEncoder;
 
+    @Autowired
+    private JwtDecoder jwtDecoder;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Autowired
+    private RevokedTokenRepository revokedTokens;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @MockitoBean
     private GoogleIdTokenVerifier googleVerifier;
 
     @BeforeEach
     void cleanUp() {
         userRepository.deleteAll();
+        revokedTokens.deleteAll();
     }
 
     @Test
@@ -124,15 +141,21 @@ class AuthControllerTests {
     }
 
     private static String sign(JwtEncoder encoder, String issuer, Instant issuedAt, Instant expiresAt) {
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+        return sign(encoder, issuer, UUID.randomUUID().toString(), issuedAt, expiresAt);
+    }
+
+    private static String sign(JwtEncoder encoder, String issuer, String id, Instant issuedAt, Instant expiresAt) {
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(issuer)
                 .issuedAt(issuedAt)
                 .expiresAt(expiresAt)
                 .subject("1")
-                .claim(JwtService.EMAIL_CLAIM, "mallory@example.com")
-                .build();
+                .claim(JwtService.EMAIL_CLAIM, "mallory@example.com");
+        if (id != null) {
+            claims.id(id);
+        }
         return encoder.encode(JwtEncoderParameters.from(
-                        JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+                        JwsHeader.with(MacAlgorithm.HS256).build(), claims.build()))
                 .getTokenValue();
     }
 
@@ -232,9 +255,93 @@ class AuthControllerTests {
     }
 
     @Test
+    void protectedEndpointRejectsTokenWithoutId() throws Exception {
+        Instant now = Instant.now();
+        String withId = sign(jwtEncoder, "med-due-backend", now, now.plus(Duration.ofHours(1)));
+        String withoutId = sign(jwtEncoder, "med-due-backend", null, now, now.plus(Duration.ofHours(1)));
+
+        me(withId).andExpect(status().isOk());
+        me(withoutId).andExpect(status().isUnauthorized());
+        logout(withoutId).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logoutRevokesOnlyTheUsedToken() throws Exception {
+        String registered = accessToken(register("frank@example.com", "secret-password"));
+        String otherDevice = accessToken(login("frank@example.com", "secret-password"));
+        String otherUser = accessToken(register("grace@example.com", "secret-password"));
+
+        logout(registered).andExpect(status().isNoContent());
+
+        me(registered).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/medications").header("Authorization", "Bearer " + registered))
+                .andExpect(status().isUnauthorized());
+        logout(registered).andExpect(status().isUnauthorized());
+        me(otherDevice).andExpect(status().isOk());
+        me(otherUser).andExpect(status().isOk());
+        me(accessToken(login("frank@example.com", "secret-password"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void logoutRevokesTokenFromGoogleSignIn() throws Exception {
+        when(googleVerifier.verify("google-token")).thenReturn(new GoogleIdentity("123", "user@example.com"));
+        String token = accessToken(google("google-token"));
+
+        logout(token).andExpect(status().isNoContent());
+
+        me(token).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logoutRequiresToken() throws Exception {
+        mockMvc.perform(post("/api/auth/logout")).andExpect(status().isUnauthorized());
+        assertThat(revokedTokens.count()).isZero();
+    }
+
+    @Test
+    void revokingTheSameTokenAgainIsHarmless() throws Exception {
+        // Two concurrent logouts can both pass authentication before either one stores the revocation.
+        Jwt jwt = jwtDecoder.decode(accessToken(register("heidi@example.com", "secret-password")));
+
+        jwtService.revoke(jwt);
+        jwtService.revoke(jwt);
+
+        assertThat(revokedTokens.findAll()).extracting(RevokedToken::getJti).containsExactly(jwt.getId());
+    }
+
+    @Test
+    void logoutDeletesRevokedTokensOnlyOnceTheDecoderRejectsThemAsExpired() throws Exception {
+        Instant now = Instant.now();
+        Instant issuedAt = now.minus(Duration.ofHours(1));
+        // Expired, but still accepted because of the allowed clock skew.
+        String withinSkew = sign(jwtEncoder, "med-due-backend", issuedAt, now.minusSeconds(30));
+        logout(withinSkew).andExpect(status().isNoContent());
+        jdbcTemplate.update(
+                "INSERT INTO revoked_tokens (jti, expires_at) VALUES (?, ?)", "long-expired", now.minusSeconds(90));
+
+        logout(accessToken(register("ivan@example.com", "secret-password"))).andExpect(status().isNoContent());
+
+        assertThat(revokedTokens.existsById("long-expired")).isFalse();
+        assertThat(revokedTokens.count()).isEqualTo(2);
+        me(withinSkew).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void publicEndpointsAreAccessibleWithoutToken() throws Exception {
         mockMvc.perform(get("/api/v1/info")).andExpect(status().isOk());
         mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
+    }
+
+    private ResultActions me(String token) throws Exception {
+        return mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token));
+    }
+
+    private ResultActions logout(String token) throws Exception {
+        return mockMvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + token));
+    }
+
+    private static String accessToken(ResultActions response) throws Exception {
+        return JsonPath.read(response.andReturn().getResponse().getContentAsString(), "$.accessToken");
     }
 
     private ResultActions register(String email, String password) throws Exception {

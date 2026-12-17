@@ -72,6 +72,11 @@ erDiagram
         timestamptz created_at
         timestamptz last_used_at
     }
+
+    REVOKED_TOKENS {
+        varchar jti PK
+        timestamptz expires_at
+    }
 ```
 
 ## Tables
@@ -199,6 +204,21 @@ A user can register multiple devices. When a token is re-registered for another
 user, the application should update `user_id` and `last_used_at` instead of
 creating a duplicate row.
 
+### `revoked_tokens`
+
+Stores the IDs of access tokens revoked by logout. The token itself is never
+stored. Created by
+[`V3__revoked_tokens.sql`](../src/main/resources/db/migration/V3__revoked_tokens.sql).
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `jti` | `VARCHAR(36)` | primary key | Token ID (`jti` claim), a UUID. |
+| `expires_at` | `TIMESTAMPTZ` | not null | Expiry of the token (`exp` claim). |
+
+Each logout deletes rows that expired more than 60 seconds ago. Until then the
+decoder may still accept the token because of its clock-skew tolerance. The table
+has no `user_id`, because a token is looked up only by its ID.
+
 ## Relationships
 
 | Relationship | Cardinality | Implementation |
@@ -208,5 +228,5 @@ creating a duplicate row.
 | user ↔ medication | n:m | resolved by `medication_user` |
 | inventory entry → notifications | 1:n | `notifications.medication_user_id → medication_user.id` |
 | user → device tokens | 1:n | `device_tokens.user_id → users.id` |
-- token revocation/refresh-token persistence for authentication,
+- refresh-token persistence for authentication,
 - quantity/lot tracking, soft deletion and notification payload storage.

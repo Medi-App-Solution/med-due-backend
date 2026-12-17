@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `POST /api/auth/logout` revokes the token used for the request. Tokens now carry
+  a unique ID (`jti`); revoked IDs are stored in `revoked_tokens` (Flyway V3) until
+  the token expires. Tokens issued before this version have no ID and are rejected
+  with `401`, so users have to sign in again once.
 - Local automation via `Makefile` for lint, formatting, build, unit and
   integration tests, database lifecycle, application start and container build.
 - `scripts/setup-env.sh` creates `.env` with generated database passwords and
