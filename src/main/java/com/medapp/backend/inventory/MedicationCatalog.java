@@ -25,18 +25,23 @@ public class MedicationCatalog {
         this.jdbc = jdbc;
     }
 
-    /**
-     * Finds a medication name. The catalog may store the same GTIN with 8, 12, 13 or 14 digits.
-     *
-     * @param gtin14 GTIN padded with leading zeros to 14 digits
-     */
-    public Optional<String> findNameByGtin(String gtin14) {
+    public Optional<String> findNameByGtin(String gtin) {
+        return findByGtin(gtin).map(Medication::getName);
+    }
+
+    /** The catalog may store the same GTIN with 8, 12, 13 or 14 digits. */
+    Optional<Medication> findByGtin(String gtin) {
+        String gtin14 = toGtin14(gtin);
         List<String> storedForms = Stream.of(8, 12, 13, 14)
                 .map(length -> 14 - length)
                 .filter(padding -> gtin14.startsWith("0".repeat(padding)))
                 .map(gtin14::substring)
                 .toList();
-        return medications.findFirstByGtinInOrderById(storedForms).map(Medication::getName);
+        return medications.findFirstByGtinInOrderById(storedForms);
+    }
+
+    static String toGtin14(String gtin) {
+        return "0".repeat(14 - gtin.length()) + gtin;
     }
 
     /**
@@ -48,7 +53,7 @@ public class MedicationCatalog {
     @Transactional
     int store(List<CatalogMedication> catalog) {
         Map<String, CatalogMedication> stored = new HashMap<>();
-        jdbc.query("SELECT gtin, name, manufacturer FROM medications WHERE gtin IS NOT NULL", row -> {
+        jdbc.query("SELECT gtin, name, manufacturer FROM medications", row -> {
             stored.put(row.getString(1), new CatalogMedication(row.getString(1), row.getString(2), row.getString(3)));
         });
         List<CatalogMedication> added = catalog.stream()

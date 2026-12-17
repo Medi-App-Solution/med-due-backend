@@ -7,7 +7,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
-/** {@code lenient = FALSE} stops Jackson from reading a number as days since 1970. */
+/**
+ * {@code lenient = FALSE} stops Jackson from reading a number as days since 1970.
+ *
+ * @param gtin optional GTIN from the barcode lookup, links the entry to the catalog
+ */
 record MedicationEntryRequest(
         @NotNull(message = NOT_BLANK_MESSAGE)
         @Size(max = 255)
@@ -19,7 +23,10 @@ record MedicationEntryRequest(
         LocalDate disposalDate,
 
         @Size(max = 2000) @Pattern(regexp = NO_NUL, message = NO_NUL_MESSAGE)
-        String comments) {
+        String comments,
+
+        @Pattern(regexp = "[0-9]{8}|[0-9]{12,14}", message = "must have 8, 12, 13 or 14 digits")
+        String gtin) {
 
     // Unlike @NotBlank, this also rejects Unicode spaces such as the no-break space.
     private static final String NOT_BLANK = "(?s).*[^\\s\\p{Z}].*";

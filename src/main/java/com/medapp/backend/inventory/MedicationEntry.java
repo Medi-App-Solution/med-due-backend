@@ -9,7 +9,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -19,12 +18,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@Table(
-        name = "medication_user",
-        uniqueConstraints =
-                @UniqueConstraint(
-                        name = "medication_user_unique_entry",
-                        columnNames = {"user_id", "medication_id", "disposal_date"}))
+@Table(name = "medication_user")
 class MedicationEntry {
 
     @Id
@@ -34,9 +28,14 @@ class MedicationEntry {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "medication_id", nullable = false)
+    /** The catalog pack, or {@code null} if it is unknown. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "medication_id")
     private Medication medication;
+
+    /** The name chosen by the user. It can differ from the name in the catalog. */
+    @Column(nullable = false)
+    private String name;
 
     @Column(name = "disposal_date", nullable = false)
     private LocalDate disposalDate;
@@ -44,15 +43,17 @@ class MedicationEntry {
     @Column(columnDefinition = "TEXT")
     private String comments;
 
-    MedicationEntry(Long userId, Medication medication, LocalDate disposalDate, String comments) {
+    MedicationEntry(Long userId, Medication medication, String name, LocalDate disposalDate, String comments) {
         this.userId = userId;
         this.medication = medication;
+        this.name = name;
         this.disposalDate = disposalDate;
         this.comments = comments;
     }
 
-    void update(Medication medication, LocalDate disposalDate, String comments) {
+    void update(Medication medication, String name, LocalDate disposalDate, String comments) {
         this.medication = medication;
+        this.name = name;
         this.disposalDate = disposalDate;
         this.comments = comments;
     }

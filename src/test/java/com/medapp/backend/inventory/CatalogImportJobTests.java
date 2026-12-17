@@ -130,7 +130,6 @@ class CatalogImportJobTests {
     @Test
     void newDataUpdatesNamesAndKeepsEverythingElse() throws IOException {
         jdbc.update("INSERT INTO medications (gtin, name) VALUES ('4006381333931', 'No longer sold')");
-        jdbc.update("INSERT INTO medications (name) VALUES ('Entered by a user')");
         job.run();
         long id = jdbc.queryForObject("SELECT id FROM medications WHERE gtin = ?", Long.class, DAFALGAN);
 
@@ -141,8 +140,7 @@ class CatalogImportJobTests {
         assertThat(jdbc.queryForObject("SELECT id FROM medications WHERE gtin = ?", Long.class, DAFALGAN))
                 .isEqualTo(id);
         assertThat(jdbc.queryForList("SELECT name FROM medications", String.class))
-                .containsExactlyInAnyOrder(
-                        "No longer sold", "Entered by a user", "Herz & Nerven, Tropfen", "Dafalgan Direct neu");
+                .containsExactlyInAnyOrder("No longer sold", "Herz & Nerven, Tropfen", "Dafalgan Direct neu");
     }
 
     @Test

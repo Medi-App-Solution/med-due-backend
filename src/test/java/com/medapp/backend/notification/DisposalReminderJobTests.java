@@ -332,11 +332,9 @@ class DisposalReminderJobTests {
 
     long entry(long user, LocalDate disposalDate) {
         String name = "Secretol " + UUID.randomUUID();
-        jdbc.sql("INSERT INTO medications (name) VALUES (?)").param(name).update();
-        jdbc.sql("""
-                        INSERT INTO medication_user (user_id, medication_id, disposal_date)
-                        SELECT ?, id, ? FROM medications WHERE name = ?
-                        """).params(user, disposalDate, name).update();
+        jdbc.sql("INSERT INTO medication_user (user_id, name, disposal_date) VALUES (?, ?, ?)")
+                .params(user, name, disposalDate)
+                .update();
         return jdbc.sql("SELECT max(id) FROM medication_user").query(Long.class).single();
     }
 
