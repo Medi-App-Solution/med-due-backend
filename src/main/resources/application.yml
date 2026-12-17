@@ -49,3 +49,17 @@ app:
       secret: ${JWT_SECRET}
       issuer: med-due-backend
       expiration: ${JWT_EXPIRATION:1h}
+  push:
+    # Spring cron expression (second minute hour day month weekday), evaluated in the zone below.
+    cron: ${PUSH_CRON:0 0 8 * * *}
+    zone: ${PUSH_ZONE:Europe/Zurich}
+    # Past disposal dates that a run still covers, for example after a downtime.
+    catch-up-days: ${PUSH_CATCH_UP_DAYS:3}
+    fcm:
+      # Push is disabled while the project ID is empty.
+      project-id: ${FCM_PROJECT_ID:}
+      # Service account key file. Empty: Application Default Credentials.
+      credentials-file: ${FCM_CREDENTIALS_FILE:}
+      base-url: https://fcm.googleapis.com
+      connect-timeout: 5s
+      read-timeout: 10s

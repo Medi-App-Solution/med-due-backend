@@ -10,6 +10,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/** Can be shared by several users, so a single user's change must never modify it. */
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -20,14 +21,14 @@ class Medication {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Set for catalog rows, {@code null} for manually entered medications. */
+    @Column(length = 14)
+    private String gtin;
+
     @Column(nullable = false)
     private String name;
 
     Medication(String name) {
-        this.name = name;
-    }
-
-    void rename(String name) {
         this.name = name;
     }
 }

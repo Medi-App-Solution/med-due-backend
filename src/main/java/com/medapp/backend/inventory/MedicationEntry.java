@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -18,7 +19,12 @@ import lombok.NoArgsConstructor;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@Table(name = "medication_user")
+@Table(
+        name = "medication_user",
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "medication_user_unique_entry",
+                        columnNames = {"user_id", "medication_id", "disposal_date"}))
 class MedicationEntry {
 
     @Id
@@ -45,8 +51,8 @@ class MedicationEntry {
         this.comments = comments;
     }
 
-    void update(String name, LocalDate disposalDate, String comments) {
-        this.medication.rename(name);
+    void update(Medication medication, LocalDate disposalDate, String comments) {
+        this.medication = medication;
         this.disposalDate = disposalDate;
         this.comments = comments;
     }

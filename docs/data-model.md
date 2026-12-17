@@ -60,6 +60,7 @@ erDiagram
         varchar type
         date scheduled_for
         varchar status
+        timestamptz claimed_at
         timestamptz sent_at
         timestamptz created_at
     }
@@ -71,6 +72,11 @@ erDiagram
         varchar platform
         timestamptz created_at
         timestamptz last_used_at
+    }
+
+    REVOKED_TOKENS {
+        varchar jti PK
+        timestamptz expires_at
     }
 ```
 
@@ -123,6 +129,11 @@ stores `medication_id`, not the GTIN; the GTIN is obtained by joining
 `medications`. This avoids storing the same GTIN in two tables and keeps manual
 medications without a GTIN possible.
 
+Rows can be shared between users, so the application never renames them. When a
+user renames an entry, the entry is linked to a new row without a GTIN. Rows
+without a GTIN are deleted with the last entry that uses them; rows with a GTIN
+always stay.
+
 ### `medication_user`
 
 Connects a user to a medication in the catalog and stores the user-specific
@@ -135,7 +146,7 @@ between users and medications.
 | `user_id` | `BIGINT` | not null, FK → `users.id`, cascade delete | Owner of the entry. |
 | `medication_id` | `BIGINT` | not null, FK → `medications.id`, restrict delete | Referenced catalog medication. |
 | `disposal_date` | `DATE` | not null | Date on which this entry should be disposed of. |
-| `comments` | `TEXT` | nullable | Optional user comments for this entry. |
+| `comments` | `TEXT` | nullable | Optional user comments for this entry. The API accepts at most 2000 characters. |
 | `created_at` | `TIMESTAMPTZ` | not null, default `now()` | Creation timestamp. |
 | `updated_at` | `TIMESTAMPTZ` | not null, default `now()` | Last update timestamp, maintained by trigger. |
 
@@ -161,6 +172,7 @@ Stores scheduled disposal reminders for an inventory entry.
 | `type` | `VARCHAR(32)` | not null, non-blank, default `DISPOSAL_REMINDER` | Notification type. |
 | `scheduled_for` | `DATE` | not null | Date on which the notification becomes due. |
 | `status` | `VARCHAR(16)` | not null, default `PENDING`, check constraint | `PENDING`, `SENT`, `FAILED` or `CANCELLED`. |
+| `claimed_at` | `TIMESTAMPTZ` | nullable | Set while an instance is sending the reminder. |
 | `sent_at` | `TIMESTAMPTZ` | nullable | Time at which the notification was sent. |
 | `created_at` | `TIMESTAMPTZ` | not null, default `now()` | Creation timestamp. |
 
@@ -173,6 +185,18 @@ Constraints and indexes:
   due date.
 - `notifications_unique_schedule` also provides the index used for lookups by
   inventory entry.
+
+Migration
+[`V4__notification_claim.sql`](../src/main/resources/db/migration/V4__notification_claim.sql)
+adds `claimed_at`. The daily job writes these rows. It claims a row by setting `claimed_at`, sends
+the push outside of any transaction, then stores the status and clears the claim.
+A claim older than 30 minutes belongs to a crashed run and can be taken over.
+
+- `PENDING` — not sent yet, or the user has no registered device.
+- `SENT` — at least one device got the reminder. Never sent again.
+- `FAILED` — no device got it. Retried while the date is in the catch-up window.
+- `CANCELLED` — the entry got another date during the run, or no device was
+  registered before the window closed. Sent after all if the entry is due again.
 
 `notifications` deliberately has no `user_id` or `medication_id`. Both are
 available through `medication_user`, so storing them again would duplicate data.
@@ -188,7 +212,7 @@ Stores push-notification device tokens registered by a user.
 | `token` | `VARCHAR(512)` | not null, non-blank, unique | FCM registration token. |
 | `platform` | `VARCHAR(16)` | not null, check constraint | `ANDROID`, `IOS` or `WEB`. |
 | `created_at` | `TIMESTAMPTZ` | not null, default `now()` | Registration timestamp. |
-| `last_used_at` | `TIMESTAMPTZ` | not null, default `now()` | Last successful use of the token. |
+| `last_used_at` | `TIMESTAMPTZ` | not null, default `now()` | Last registration of, or successful push to, the token. |
 
 Indexes:
 
@@ -196,8 +220,23 @@ Indexes:
 - `device_tokens_user_id_idx` — supports loading all devices for a user.
 
 A user can register multiple devices. When a token is re-registered for another
-user, the application should update `user_id` and `last_used_at` instead of
-creating a duplicate row.
+user, the application updates `user_id` and `last_used_at` instead of creating a
+duplicate row. Tokens that FCM reports as unregistered are deleted.
+
+### `revoked_tokens`
+
+Stores the IDs of access tokens revoked by logout. The token itself is never
+stored. Created by
+[`V3__revoked_tokens.sql`](../src/main/resources/db/migration/V3__revoked_tokens.sql).
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `jti` | `VARCHAR(36)` | primary key | Token ID (`jti` claim), a UUID. |
+| `expires_at` | `TIMESTAMPTZ` | not null | Expiry of the token (`exp` claim). |
+
+Each logout deletes rows that expired more than 60 seconds ago. Until then the
+decoder may still accept the token because of its clock-skew tolerance. The table
+has no `user_id`, because a token is looked up only by its ID.
 
 ## Relationships
 
@@ -208,5 +247,5 @@ creating a duplicate row.
 | user ↔ medication | n:m | resolved by `medication_user` |
 | inventory entry → notifications | 1:n | `notifications.medication_user_id → medication_user.id` |
 | user → device tokens | 1:n | `device_tokens.user_id → users.id` |
-- token revocation/refresh-token persistence for authentication,
+- refresh-token persistence for authentication,
 - quantity/lot tracking, soft deletion and notification payload storage.
